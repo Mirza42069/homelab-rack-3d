@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homelab Rack 3D</title>
+<style>
+  :root { --bg:#eef0f3; --fg:#1d2330; --panel:#ffffffe0; --muted:#5b6474; --accent:#006fff; --warn:#c2410c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --fg:#e6e9ef; --panel:#1d2129e6; --muted:#9aa3b2; --accent:#4c9bff; --warn:#fb923c; }
+  }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; overflow:hidden; }
+  #ui { position:fixed; top:12px; left:12px; z-index:2; background:var(--panel); padding:10px 14px; border-radius:10px;
+        width:min(300px, calc(100vw - 56px)); backdrop-filter:blur(6px); box-shadow:0 2px 12px #0003; }
+  #ui summary { cursor:pointer; font-weight:600; }
+  #ui label { display:block; margin:8px 0 0; color:var(--muted); font-size:12px; }
+  #ui select { display:block; width:100%; margin-top:2px; padding:4px; font:inherit; }
+  #ui ol { margin:10px 0 0; padding-left:0; list-style:none; font-size:12px; }
+  #ui li span { display:inline-block; width:46px; color:var(--muted); }
+  #warn { color:var(--warn); font-size:12px; margin:6px 0 0; }
+  #hint { position:fixed; bottom:10px; right:12px; font-size:12px; color:var(--muted); }
+  .lbl { font-size:11px; background:var(--panel); color:var(--fg); padding:2px 6px; border-radius:4px; white-space:nowrap;
+         pointer-events:none; border-left:3px solid var(--accent); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<details id="ui" open>
+  <summary>Homelab rack</summary>
+  <label>Rack
+    <select id="rack">
+      <option value="T1">DeskPi RackMate T1 · 8U (recommended)</option>
+      <option value="T2">DeskPi RackMate T2 · 12U</option>
+    </select>
+  </label>
+  <label>IndiHome ONT (model TBD)
+    <select id="ont">
+      <option value="rack">In rack, 2U shelf</option>
+      <option value="wall">On the wall</option>
+    </select>
+  </label>
+  <label>U7 Pro Wall
+    <select id="ap">
+      <option value="top">On top of rack (table stand)</option>
+      <option value="wall">On the wall</option>
+    </select>
+  </label>
+  <ol id="list"></ol>
+  <p id="warn"></p>
+</details>
+<div id="hint">drag to orbit · scroll to zoom · right-drag to pan</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// All units in mm. 1U = 44.45 mm, 10" rack = 254 mm across the ears.
+const U = 44.45, PLATE = 20, OUT_W = 281, EARS = 254, OPEN = 222;
+// ponytail: rack sizes from retailer specs, check DeskPi wiki before buying
+const RACKS = { T1: { u: 8, d: 200 }, T2: { u: 12, d: 260 } };
+
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .6, metalness: .2, ...o });
+const M = {
+  alu: mat(0x2a2d33, { metalness: .7, roughness: .4 }),
+  rail: mat(0x111214, { metalness: .6 }),
+  acrylic: mat(0xa8c0d8, { transparent: true, opacity: .15, roughness: .1, depthWrite: false }),
+  white: mat(0xf1f1ee, { roughness: .5 }),
+  grey: mat(0x6b7078, { metalness: .6, roughness: .35 }),
+  port: mat(0x151515),
+  screen: mat(0x0b1a2e, { emissive: 0x1e6bff, emissiveIntensity: .6 }),
+  led: mat(0x00c8ff, { emissive: 0x00c8ff }),
+  green: mat(0x22c55e, { emissive: 0x22c55e }),
+  socket: mat(0x0d0d0d),
+  wall: mat(0xd9d6cf, { roughness: .95, metalness: 0 }),
+};
+
+// Box positioned by its bottom face (stacking is easier that way).
+function box(parent, w, h, d, m, x = 0, y = 0, z = 0) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  b.position.set(x, y + h / 2, z);
+  parent.add(b);
+  return b;
+}
+
+// Each device draws itself on a shelf whose top is at y, front face at zf. dims = [W, H, D] mm.
+const DEV = {
+  ucg: { name: 'UniFi Cloud Gateway Ultra', u: 1, dims: [141.8, 30, 127.6], draw(g, y, zf) {
+    const [w, h, d] = this.dims;
+    box(g, w, h, d, M.white, 0, y, zf - d / 2);
+    box(g, 22, 12, 1, M.screen, -w / 2 + 22, y + 9, zf + .5);          // front LCM
+  } },
+  sw: { name: 'UniFi USW Lite 8 PoE', u: 1, dims: [163.7, 31.7, 99.6], draw(g, y, zf) {
+    const [w, h, d] = this.dims;
+    box(g, w, h, d, M.white, 0, y, zf - d / 2);
+    for (let i = 0; i < 8; i++) box(g, 13, 11, 1, M.port, -62 + i * 15.5 + 6.5, y + 9, zf + .5);
+  } },
+  // ponytail: generic placeholder (~ZTE F670L / Huawei HG8245H5 size) until the ONT model is known
+  ont: { name: 'IndiHome ONT (model TBD)', u: 2, dims: [185, 32, 140], draw(g, y, zf) {
+    const [w, h, d] = this.dims;
+    box(g, w, h, d, M.white, 0, y, zf - d / 2);
+    for (let i = 0; i < 4; i++) box(g, 4, 3, 1, M.green, -w / 2 + 20 + i * 10, y + 14, zf + .5);
+  } },
+  nas: { name: 'Beelink ME Pro', u: 3, dims: [166, 112, 121], draw(g, y, zf) {
+    const [w, h, d] = this.dims;
+    box(g, w, h, d, M.grey, 0, y, zf - d / 2);
+    box(g, w - 30, 1, 1, M.port, 0, y + h * .55, zf + .5);             // panel seam
+    box(g, 30, 2, 1, M.led, 0, y + 12, zf + .5);                       // status light bar
+  } },
+  pdu: { name: '1U power strip (suggested)', u: 1, panel: true, draw(g, y, zf) {
+    for (let i = 0; i < 4; i++) box(g, 24, 24, 2, M.socket, -60 + i * 40, y + 10, zf + 1);
+  } },
+  blank: { name: 'Blank / spare', u: 1, panel: true, draw() {} },
+};
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+const labels = new CSS2DRenderer();
+Object.assign(labels.domElement.style, { position: 'fixed', top: 0, left: 0, pointerEvents: 'none' });
+document.body.appendChild(labels.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 5, 10000);
+camera.position.set(650, 520, 900);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(400, 900, 700);
+scene.add(sun);
+const grid = new THREE.GridHelper(2000, 40, 0x888888, 0x888888);
+grid.material.transparent = true; grid.material.opacity = .25;
+scene.add(grid);
+
+function label(parent, text, x, y, z) {
+  const el = document.createElement('div');
+  el.className = 'lbl'; el.textContent = text;
+  const o = new CSS2DObject(el);
+  o.position.set(x, y, z); o.center.set(0, .5);
+  parent.add(o);
+}
+
+let root;
+const $ = id => document.getElementById(id);
+
+function build() {
+  const state = { rack: $('rack').value, ont: $('ont').value, ap: $('ap').value };
+  const R = RACKS[state.rack];
+  if (root) scene.remove(root);   // CSS2DObjects drop their DOM node on 'removed'
+  root = new THREE.Group(); scene.add(root);
+
+  const D = R.d, inner = R.u * U, H = inner + 2 * PLATE, zRail = D / 2 - 12;
+
+  // Rack frame: alu top/bottom plates, acrylic sides, 4 rails, carry handle.
+  box(root, OUT_W, PLATE, D, M.alu, 0, 0);
+  box(root, OUT_W, PLATE, D, M.alu, 0, PLATE + inner);
+  for (const s of [-1, 1]) {
+    box(root, 4, inner, D, M.acrylic, s * (OUT_W / 2 - 2), PLATE);
+    for (const z of [zRail, -zRail]) box(root, 14, inner, 3, M.rail, s * (EARS / 2 - 7), PLATE, z);
+    box(root, 10, 28, 10, M.rail, s * 70, H, 0);
+  }
+  box(root, 150, 8, 14, M.rail, 0, H + 28, 0);
+  label(root, `DeskPi RackMate ${state.rack} · ${R.u}U · ${OUT_W}×${D}×${Math.round(H)} mm`, OUT_W / 2 + 20, H + 20, 0);
+
+  // Rack contents, top to bottom. PDU stays at the bottom, blanks fill whatever is left.
+  const items = ['ucg', 'sw', ...(state.ont === 'rack' ? ['ont'] : []), 'nas'];
+  const used = items.reduce((s, k) => s + DEV[k].u, 0) + 1;
+  for (let i = used; i < R.u; i++) items.push('blank');
+  items.push('pdu');
+
+  const list = [], warn = [];
+  let top = PLATE + inner, slot = 1;
+  for (const k of items) {
+    const dev = DEV[k], h = dev.u * U, y = top - h, g = new THREE.Group();
+    root.add(g);
+    if (y < PLATE - 1) { warn.push(`${dev.name} does not fit — rack is over capacity.`); break; }
+    if (dev.panel) {
+      box(g, EARS, h - 1, 3, M.alu, 0, y + .5, zRail + 3);
+      dev.draw(g, y + (h - 24) / 2 - 10 + .5, zRail + 4.5);
+    } else {
+      // 10" shelf: ears + front lip + tray, device sits on the tray.
+      for (const s of [-1, 1]) box(g, 16, h - 1, 3, M.alu, s * (EARS / 2 - 8), y + .5, zRail + 3);
+      box(g, OPEN, 8, 2, M.alu, 0, y + .5, zRail + 2);
+      box(g, OPEN, 2, D - 30, M.alu, 0, y + .5, 0);
+      dev.draw(g, y + 2.5, zRail - 6);
+      if (dev.dims[2] > D - 40) warn.push(`${dev.name} (${dev.dims[2]} mm deep) is tight in a ${D} mm deep rack.`);
+      if (dev.dims[1] > h - 4) warn.push(`${dev.name} is taller than its ${dev.u}U slot.`);
+    }
+    const pos = dev.u > 1 ? `U${slot}–${slot + dev.u - 1}` : `U${slot}`;
+    if (k !== 'blank') label(g, `${pos} ${dev.name}`, OUT_W / 2 + 20, y + h / 2, zRail);
+    list.push(`<li><span>${pos}</span>${dev.name}</li>`);
+    top = y; slot += dev.u;
+  }
+
+  // Back wall, used for anything that is not in the rack.
+  const zWall = -D / 2 - 180;
+  box(root, 1600, 1300, 10, M.wall, 0, 0, zWall - 5);
+  const wallFront = zWall + 0.5;
+
+  const ap = new THREE.Group(); root.add(ap);
+  const [aw, ah, ad] = [103, 150, 36];    // U7 Pro Wall, portrait
+  if (state.ap === 'top') {
+    box(ap, 70, 8, 50, M.white, 0, 0, 0);                      // table stand
+    box(ap, aw, ah, ad, M.white, 0, 8, 0);
+    box(ap, 20, 3, 1, M.led, 0, 8 + ah - 20, ad / 2 + .5);
+    ap.position.set(0, H, D / 2 - 45);
+    label(ap, 'UniFi U7 Pro Wall (on table stand)', aw / 2 + 10, ah * .8, 0);
+    list.unshift('<li><span>top</span>UniFi U7 Pro Wall</li>');
+  } else {
+    box(ap, aw, ah, ad, M.white, 0, 0, ad / 2);
+    box(ap, 20, 3, 1, M.led, 0, ah - 20, ad + .5);
+    ap.position.set(260, 850, wallFront);
+    label(ap, 'UniFi U7 Pro Wall (wall mount)', aw / 2 + 10, ah / 2, ad);
+    list.push('<li><span>wall</span>UniFi U7 Pro Wall</li>');
+  }
+
+  if (state.ont === 'wall') {
+    const o = new THREE.Group(); root.add(o);
+    const [w, h, d] = DEV.ont.dims;                             // hung vertically
+    box(o, w, d, h, M.white, 0, 0, h / 2);
+    for (let i = 0; i < 4; i++) box(o, 4, 3, 1, M.green, -w / 2 + 20 + i * 10, d - 20, h + .5);
+    o.position.set(-300, 650, wallFront);
+    label(o, 'IndiHome ONT (wall mount)', w / 2 + 10, d / 2, h);
+    list.push('<li><span>wall</span>IndiHome ONT (model TBD)</li>');
+  }
+
+  $('list').innerHTML = list.join('');
+  $('warn').textContent = warn.join(' ');
+  controls.target.set(0, H / 2 + 60, 0);
+}
+
+for (const id of ['rack', 'ont', 'ap']) $(id).addEventListener('change', build);
+build();
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h); labels.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); });
+</script>
+</body>
+</html>
