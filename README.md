@@ -4,10 +4,12 @@ A 3D model of a 10" homelab rack in the browser. It is one `index.html` file usi
 
 **Live:** https://mirza42069.github.io/homelab-rack-3d/
 
-The panel on the page has three switches:
-- Rack: DeskPi RackMate T2 (12U) or T1 (8U)
-- IndiHome ONT: in the rack or on the wall
-- U7 Pro Wall: on top of the rack (table stand) or on the wall
+The panel on the page lets you configure the setup and inspect the build:
+- **Rack:** DeskPi RackMate T2 (12U) or T1 (8U)
+- **IndiHome ONT:** in the rack (2U shelf) or wall-mounted
+- **U7 Pro Wall:** on top of the rack (`UACC-U7-Pro-Wall-TS` aluminum table stand) or wall-mounted
+- **Display toggles:** Cables (front slim Cat6A patch cords, rear trunk/fiber/power), Labels, and Dark/Light studio lighting
+- **Camera presets:** Hero, Front, Rear (cuts away the back wall to show rear couplers, fiber rosette, and I/O ports), Patch & AP, and Orbit
 
 ## Layout (T2, 12U)
 

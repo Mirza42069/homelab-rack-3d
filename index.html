@@ -1,26 +1,241 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Homelab Rack 3D</title>
+<title>Homelab Rack 3D — 10" DeskPi RackMate</title>
 <style>
-  :root { --bg:#eef0f3; --fg:#1d2330; --panel:#ffffffe0; --muted:#5b6474; --accent:#006fff; --warn:#c2410c; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#14171c; --fg:#e6e9ef; --panel:#1d2129e6; --muted:#9aa3b2; --accent:#4c9bff; --warn:#fb923c; }
+  :root {
+    --bg: #0c1017;
+    --panel: rgba(17, 22, 31, 0.78);
+    --panel-border: rgba(255, 255, 255, 0.09);
+    --panel-hover: rgba(255, 255, 255, 0.06);
+    --fg: #edf2f7;
+    --muted: #8b97ab;
+    --faint: #556072;
+    --accent: #38bdf8;
+    --accent-bg: rgba(56, 189, 248, 0.16);
+    --accent-border: rgba(56, 189, 248, 0.45);
+    --warn: #fb923c;
+    --warn-bg: rgba(251, 146, 60, 0.12);
+    --pill-bg: rgba(255, 255, 255, 0.04);
+    --shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    --lbl-bg: rgba(15, 20, 29, 0.84);
+    --lbl-border: rgba(255, 255, 255, 0.12);
   }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; overflow:hidden; }
-  #ui { position:fixed; top:12px; left:12px; z-index:2; background:var(--panel); padding:10px 14px; border-radius:10px;
-        width:min(300px, calc(100vw - 56px)); backdrop-filter:blur(6px); box-shadow:0 2px 12px #0003; }
-  #ui summary { cursor:pointer; font-weight:600; }
-  #ui label { display:block; margin:8px 0 0; color:var(--muted); font-size:12px; }
-  #ui select { display:block; width:100%; margin-top:2px; padding:4px; font:inherit; }
-  #ui ol { margin:10px 0 0; padding-left:0; list-style:none; font-size:12px; }
-  #ui li span { display:inline-block; width:46px; color:var(--muted); }
-  #warn { color:var(--warn); font-size:12px; margin:6px 0 0; }
-  #hint { position:fixed; bottom:10px; right:12px; font-size:12px; color:var(--muted); }
-  .lbl { font-size:11px; background:var(--panel); color:var(--fg); padding:2px 6px; border-radius:4px; white-space:nowrap;
-         pointer-events:none; border-left:3px solid var(--accent); }
+  [data-theme="light"] {
+    --bg: #e7ecf3;
+    --panel: rgba(255, 255, 255, 0.82);
+    --panel-border: rgba(15, 23, 42, 0.1);
+    --panel-hover: rgba(15, 23, 42, 0.05);
+    --fg: #111827;
+    --muted: #5a6578;
+    --faint: #8c96a8;
+    --accent: #0284c7;
+    --accent-bg: rgba(2, 132, 199, 0.12);
+    --accent-border: rgba(2, 132, 199, 0.4);
+    --warn: #c2410c;
+    --warn-bg: rgba(194, 65, 12, 0.1);
+    --pill-bg: rgba(15, 23, 42, 0.05);
+    --shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    --lbl-bg: rgba(255, 255, 255, 0.88);
+    --lbl-border: rgba(15, 23, 42, 0.12);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--fg);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  canvas { display: block; outline: none; }
+
+  /* Floating Configurator HUD */
+  #ui {
+    position: fixed; top: 14px; left: 14px; z-index: 10;
+    width: min(278px, calc(100vw - 28px));
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: var(--shadow);
+    padding: 0;
+  }
+  #ui::-webkit-scrollbar { width: 5px; }
+  #ui::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 99px; }
+
+  #ui summary {
+    list-style: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 15px;
+    font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em;
+  }
+  #ui summary::-webkit-details-marker { display: none; }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+  .brand-sub {
+    font-size: 11px; font-weight: 500; color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .chev {
+    width: 16px; height: 16px; color: var(--muted);
+    transition: transform 0.2s ease;
+  }
+  #ui[open] .chev { transform: rotate(180deg); }
+
+  .hud-body {
+    padding: 0 15px 14px;
+    border-top: 1px solid var(--panel-border);
+  }
+  .ctrl-group { margin-top: 11px; }
+  .ctrl-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted); margin-bottom: 5px;
+  }
+  .seg {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--pill-bg); padding: 3px; border-radius: 9px;
+    border: 1px solid var(--panel-border);
+  }
+  .seg button {
+    appearance: none; border: 1px solid transparent; background: transparent;
+    color: var(--muted); font: 500 11.5px/1.2 inherit;
+    padding: 6px 8px; border-radius: 6.5px; cursor: pointer;
+    transition: all 0.16s ease; text-align: center;
+  }
+  .seg button:hover { color: var(--fg); background: var(--panel-hover); }
+  .seg button.active {
+    color: var(--fg); background: var(--accent-bg);
+    border-color: var(--accent-border); font-weight: 600;
+  }
+
+  .toggles {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+    margin-top: 12px;
+  }
+  .tog {
+    appearance: none; border: 1px solid var(--panel-border);
+    background: var(--pill-bg); color: var(--muted);
+    font: 500 11px/1 inherit; padding: 7px 6px; border-radius: 8px;
+    cursor: pointer; transition: all 0.16s ease;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .tog:hover { color: var(--fg); background: var(--panel-hover); }
+  .tog.active { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
+  .tog-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.65; }
+  .tog.active .tog-dot { opacity: 1; }
+
+  .manifest-head {
+    margin-top: 13px; padding-top: 11px;
+    border-top: 1px solid var(--panel-border);
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .manifest-title {
+    font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted);
+  }
+  .manifest-dim {
+    font-size: 10.5px; color: var(--faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  #list {
+    margin: 5px 0 0; padding: 0; list-style: none;
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  #list li {
+    display: flex; align-items: center; gap: 7px;
+    padding: 3px 6px; border-radius: 6px;
+    font-size: 11px; color: var(--fg);
+    cursor: pointer; transition: background 0.14s ease;
+  }
+  #list li:hover, #list li.hl { background: var(--accent-bg); }
+  #list li.is-blank { color: var(--faint); }
+  #list li .slot-tag {
+    flex: 0 0 42px;
+    font-size: 10.5px; font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--accent);
+  }
+  #list li.is-blank .slot-tag { color: var(--faint); }
+  #list li .dev-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  #warn {
+    display: none; margin: 10px 0 0; padding: 8px 10px;
+    border-radius: 8px; font-size: 11.5px; line-height: 1.4;
+    color: var(--warn); background: var(--warn-bg);
+    border: 1px solid rgba(251, 146, 60, 0.25);
+  }
+  #warn.show { display: block; }
+
+  /* Bottom Camera Bar */
+  #cam-bar {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 10; display: flex; align-items: center; gap: 4px;
+    padding: 4px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--panel-border);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: var(--shadow);
+  }
+  #cam-bar button {
+    appearance: none; border: 1px solid transparent; background: transparent;
+    color: var(--muted); font: 500 11.5px/1 inherit;
+    padding: 7px 12px; border-radius: 999px; cursor: pointer;
+    transition: all 0.16s ease; white-space: nowrap;
+  }
+  #cam-bar button:hover { color: var(--fg); background: var(--panel-hover); }
+  #cam-bar button.active {
+    color: var(--fg); background: var(--accent-bg); border-color: var(--accent-border);
+  }
+  #cam-bar .sep { width: 1px; height: 16px; background: var(--panel-border); margin: 0 2px; }
+
+  #hint {
+    position: fixed; bottom: 18px; right: 16px; z-index: 5;
+    font-size: 11px; color: var(--faint); pointer-events: none;
+  }
+  @media (max-width: 960px) {
+    #hint { display: none; }
+  }
+  @media (max-width: 720px) {
+    #cam-bar { bottom: 12px; max-width: calc(100vw - 24px); overflow-x: auto; }
+  }
+
+  /* Crisp Callout Labels */
+  .lbl {
+    display: inline-flex; align-items: center; gap: 6px;
+    font: 500 11px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--lbl-bg); color: var(--fg);
+    border: 1px solid var(--lbl-border);
+    padding: 4px 8px 4px 6px; border-radius: 6px;
+    white-space: nowrap; pointer-events: none;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+    transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  }
+  .lbl .u {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; font-weight: 700; color: var(--accent);
+    padding: 1px 4px; border-radius: 4px; background: var(--accent-bg);
+  }
+  .lbl.head {
+    font-weight: 600; border-color: var(--accent-border);
+  }
+  .lbl.hl {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 6px 18px rgba(0, 0, 0, 0.35);
+    transform: translateX(3px);
+  }
+  .labels-hidden .lbl { opacity: 0 !important; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -30,234 +245,1897 @@
 </script>
 </head>
 <body>
+
 <details id="ui" open>
-  <summary>Homelab rack</summary>
-  <label>Rack
-    <select id="rack">
-      <option value="T2">DeskPi RackMate T2 · 12U (recommended)</option>
-      <option value="T1">DeskPi RackMate T1 · 8U (full, no PDU)</option>
-    </select>
-  </label>
-  <label>IndiHome ONT (model TBD)
-    <select id="ont">
-      <option value="rack">In rack, 2U shelf</option>
-      <option value="wall">On the wall</option>
-    </select>
-  </label>
-  <label>U7 Pro Wall
-    <select id="ap">
-      <option value="top">On top of rack (table stand)</option>
-      <option value="wall">On the wall</option>
-    </select>
-  </label>
-  <ol id="list"></ol>
-  <p id="warn"></p>
+  <summary>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Homelab Rack</span>
+      <span class="brand-sub" id="badge-u">10&quot; &middot; 12U</span>
+    </div>
+    <svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M5 8l5 5 5-5"/>
+    </svg>
+  </summary>
+  <div class="hud-body">
+    <div class="ctrl-group">
+      <div class="ctrl-label"><span>Rack Frame</span><span>DeskPi RackMate</span></div>
+      <div class="seg" data-key="rack">
+        <button type="button" data-val="T2" class="active">T2 &middot; 12U</button>
+        <button type="button" data-val="T1">T1 &middot; 8U</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label"><span>IndiHome ONT</span><span>Model TBD</span></div>
+      <div class="seg" data-key="ont">
+        <button type="button" data-val="rack" class="active">In Rack (2U)</button>
+        <button type="button" data-val="wall">On Wall</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label"><span>UniFi U7 Pro Wall</span><span>Wi-Fi 7</span></div>
+      <div class="seg" data-key="ap">
+        <button type="button" data-val="top" class="active">Rack Top</button>
+        <button type="button" data-val="wall">On Wall</button>
+      </div>
+    </div>
+
+    <div class="toggles">
+      <button type="button" class="tog active" id="tog-cables"><span class="tog-dot"></span>Cables</button>
+      <button type="button" class="tog active" id="tog-labels"><span class="tog-dot"></span>Labels</button>
+      <button type="button" class="tog" id="tog-theme"><span class="tog-dot"></span>Light</button>
+    </div>
+
+    <div class="manifest-head">
+      <span class="manifest-title">Rack Layout</span>
+      <span class="manifest-dim" id="rack-dim">281&times;260&times;573 mm</span>
+    </div>
+    <ol id="list"></ol>
+    <p id="warn"></p>
+  </div>
 </details>
-<div id="hint">drag to orbit · scroll to zoom · right-drag to pan</div>
+
+<div id="cam-bar" role="toolbar" aria-label="Camera views">
+  <button type="button" data-view="hero" class="active">Hero</button>
+  <button type="button" data-view="front">Front</button>
+  <button type="button" data-view="rear">Rear</button>
+  <button type="button" data-view="detail">Patch &amp; AP</button>
+  <span class="sep"></span>
+  <button type="button" id="tog-spin">Orbit</button>
+</div>
+<div id="hint">Drag to orbit &middot; Scroll to zoom &middot; Right-drag to pan</div>
 
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-// All units in mm. 1U = 44.45 mm, 10" rack = 254 mm across the ears.
-const U = 44.45, PLATE = 20, OUT_W = 281, EARS = 254, OPEN = 222;
-// ponytail: rack sizes from retailer specs, check DeskPi wiki before buying
-const RACKS = { T1: { u: 8, d: 200 }, T2: { u: 12, d: 260 } };
-
-const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .6, metalness: .2, ...o });
-const M = {
-  alu: mat(0x2a2d33, { metalness: .7, roughness: .4 }),
-  rail: mat(0x111214, { metalness: .6 }),
-  acrylic: mat(0xa8c0d8, { transparent: true, opacity: .15, roughness: .1, depthWrite: false }),
-  white: mat(0xf1f1ee, { roughness: .5 }),
-  grey: mat(0x6b7078, { metalness: .6, roughness: .35 }),
-  port: mat(0x151515),
-  screen: mat(0x0b1a2e, { emissive: 0x1e6bff, emissiveIntensity: .6 }),
-  led: mat(0x00c8ff, { emissive: 0x00c8ff }),
-  green: mat(0x22c55e, { emissive: 0x22c55e }),
-  socket: mat(0x0d0d0d),
-  wall: mat(0xd9d6cf, { roughness: .95, metalness: 0 }),
+// ---------- dimensions (mm) ----------
+const U = 44.45;
+const FEET = 8;
+const PLATE = 16;
+const OUT_W = 281;
+const EARS = 254;
+const OPEN = 222;
+const RACKS = {
+  T1: { u: 8, d: 200, name: 'DeskPi RackMate T1' },
+  T2: { u: 12, d: 260, name: 'DeskPi RackMate T2' },
 };
 
-// Box positioned by its bottom face (stacking is easier that way).
-function box(parent, w, h, d, m, x = 0, y = 0, z = 0) {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  b.position.set(x, y + h / 2, z);
-  parent.add(b);
-  return b;
+const state = {
+  rack: 'T2',
+  ont: 'rack',
+  ap: 'top',
+  cables: true,
+  labels: true,
+  theme: 'dark',
+  spin: false,
+  view: 'hero',
+};
+
+// ---------- procedural PBR textures ----------
+function makeCanvas(w, h, fn) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  fn(ctx, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
 }
 
-// Each device draws itself on a shelf whose top is at y, front face at zf. dims = [W, H, D] mm.
-const DEV = {
-  ucg: { name: 'UniFi Cloud Gateway Ultra', u: 1, dims: [141.8, 30, 127.6], draw(g, y, zf) {
-    const [w, h, d] = this.dims;
-    box(g, w, h, d, M.white, 0, y, zf - d / 2);
-    box(g, 22, 12, 1, M.screen, -w / 2 + 22, y + 9, zf + .5);          // front LCM
-  } },
-  sw: { name: 'UniFi USW Lite 8 PoE', u: 1, dims: [163.7, 31.7, 99.6], draw(g, y, zf) {
-    const [w, h, d] = this.dims;
-    box(g, w, h, d, M.white, 0, y, zf - d / 2);
-    for (let i = 0; i < 8; i++) box(g, 13, 11, 1, M.port, -62 + i * 15.5 + 6.5, y + 9, zf + .5);
-  } },
-  // ponytail: generic placeholder (~ZTE F670L / Huawei HG8245H5 size) until the ONT model is known
-  ont: { name: 'IndiHome ONT (model TBD)', u: 2, dims: [185, 32, 140], draw(g, y, zf) {
-    const [w, h, d] = this.dims;
-    box(g, w, h, d, M.white, 0, y, zf - d / 2);
-    for (let i = 0; i < 4; i++) box(g, 4, 3, 1, M.green, -w / 2 + 20 + i * 10, y + 14, zf + .5);
-  } },
-  nas: { name: 'Beelink ME Pro (2-bay)', u: 3, dims: [166, 112, 121], draw(g, y, zf) {
-    const [w, h, d] = this.dims;
-    box(g, w, h, d, M.grey, 0, y, zf - d / 2);
-    box(g, w - 30, 1, 1, M.port, 0, y + h * .55, zf + .5);             // panel seam
-    box(g, 30, 2, 1, M.led, 0, y + 12, zf + .5);                       // status light bar
-  } },
-  // Keystone patch panel: wall runs plug in the back, 15 cm patch cords go from the front to the switch.
-  patch: { name: '12-port keystone patch panel (RJ45 couplers)', u: 1, panel: true, draw(g, y, zf) {
-    for (let i = 0; i < 12; i++) {
-      const x = -93.5 + i * 17;
-      box(g, 15, 18, 2, M.white, x, y + 13, zf + 1);
-      box(g, 11, 10, 1, M.port, x, y + 16, zf + 2.5);
+function makeDataCanvas(w, h, fn) {
+  const tex = makeCanvas(w, h, fn);
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+// Brushed anodized aluminum bump & roughness
+const brushedTex = makeDataCanvas(512, 512, (ctx, w, h) => {
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y++) {
+    const v = 116 + Math.floor(Math.random() * 26);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, w, 1);
+  }
+  for (let i = 0; i < 900; i++) {
+    const y = Math.random() * h;
+    const v = Math.random() > 0.5 ? 165 : 90;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    ctx.fillRect(Math.random() * w * 0.3, y, w * (0.4 + Math.random() * 0.6), 1);
+  }
+});
+brushedTex.wrapS = brushedTex.wrapT = THREE.RepeatWrapping;
+
+// Desk wood grain texture (dark walnut & light oak variants)
+function makeWoodTexture(palette) {
+  const tex = makeCanvas(1024, 512, (ctx, w, h) => {
+    ctx.fillStyle = palette.base;
+    ctx.fillRect(0, 0, w, h);
+    // Subtle plank joints
+    const planks = 4;
+    for (let p = 0; p < planks; p++) {
+      const py = (p / planks) * h;
+      const ph = h / planks;
+      ctx.fillStyle = palette.planks[p % palette.planks.length];
+      ctx.fillRect(0, py, w, ph);
+      // Grain lines
+      for (let i = 0; i < 240; i++) {
+        const y0 = py + Math.random() * ph;
+        ctx.strokeStyle = i % 3 === 0 ? palette.dark : palette.light;
+        ctx.globalAlpha = 0.08 + Math.random() * 0.14;
+        ctx.lineWidth = 0.8 + Math.random() * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, y0);
+        const amp = 2 + Math.random() * 6;
+        const freq = 0.004 + Math.random() * 0.006;
+        const phase = Math.random() * Math.PI * 2;
+        for (let x = 0; x <= w; x += 32) {
+          ctx.lineTo(x, y0 + Math.sin(x * freq + phase) * amp);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, py, w, 1.5);
+      ctx.globalAlpha = 1;
     }
-  } },
-  pdu: { name: '1U power strip (suggested)', u: 1, panel: true, draw(g, y, zf) {
-    for (let i = 0; i < 4; i++) box(g, 24, 24, 2, M.socket, -60 + i * 40, y + 10, zf + 1);
-  } },
-  blank: { name: 'Blank / spare', u: 1, panel: true, draw() {} },
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1.5);
+  return tex;
+}
+
+const woodDarkTex = makeWoodTexture({
+  base: '#3b2b22',
+  planks: ['#3c2b21', '#35251c', '#412f24', '#37271e'],
+  dark: '#1c120d',
+  light: '#5c4334',
+});
+const woodLightTex = makeWoodTexture({
+  base: '#c9ad8d',
+  planks: ['#cab092', '#c1a586', '#d0b79a', '#c5aa8b'],
+  dark: '#8f7254',
+  light: '#e2cfb8',
+});
+
+// Wall subtle architectural plaster / concrete noise
+function makeWallTexture(baseHex, speckDark, speckLight) {
+  const tex = makeCanvas(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 16000; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? speckLight : speckDark;
+      ctx.globalAlpha = 0.03 + Math.random() * 0.05;
+      const s = 1 + Math.random() * 3;
+      ctx.fillRect(Math.random() * w, Math.random() * h, s, s);
+    }
+    ctx.globalAlpha = 1;
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 3);
+  return tex;
+}
+const wallDarkTex = makeWallTexture('#181d26', '#0b0e14', '#2c3545');
+const wallLightTex = makeWallTexture('#d3d8e0', '#b8bfca', '#e9edf2');
+
+// Soft radial contact shadow decal
+const contactShadowTex = makeCanvas(256, 256, (ctx, w, h) => {
+  const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.08, w / 2, h / 2, w * 0.5);
+  g.addColorStop(0, 'rgba(0,0,0,0.62)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+});
+
+// UCG-Ultra 0.96" OLED LCM live canvas texture
+const lcmCanvas = document.createElement('canvas');
+lcmCanvas.width = 256; lcmCanvas.height = 140;
+const lcmCtx = lcmCanvas.getContext('2d');
+const lcmTex = new THREE.CanvasTexture(lcmCanvas);
+lcmTex.colorSpace = THREE.SRGBColorSpace;
+
+function renderLCM(t) {
+  const ctx = lcmCtx, w = 256, h = 140;
+  ctx.fillStyle = '#040a14';
+  ctx.fillRect(0, 0, w, h);
+  // Subtle top bar
+  ctx.fillStyle = '#0c1c36';
+  ctx.fillRect(0, 0, w, 28);
+  // UniFi blue dot & title
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath(); ctx.arc(18, 14, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e2f1ff';
+  ctx.font = 'bold 15px -apple-system, sans-serif';
+  ctx.fillText('UCG-Ultra', 30, 19);
+  ctx.fillStyle = '#4ade80';
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText('WAN OK', 194, 18);
+
+  // Throughput numbers (gently fluctuating)
+  const dl = Math.round(184 + Math.sin(t * 1.1) * 18 + Math.cos(t * 2.7) * 7);
+  const ul = Math.round(42 + Math.cos(t * 0.9) * 6);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 34px monospace';
+  ctx.fillText(`${dl}`, 16, 78);
+  ctx.fillStyle = '#7ea6cc';
+  ctx.font = '13px sans-serif';
+  ctx.fillText('Mbps ↓', 92, 76);
+
+  ctx.fillStyle = '#93c5fd';
+  ctx.font = 'bold 20px monospace';
+  ctx.fillText(`↑ ${ul}M`, 164, 76);
+
+  // Mini live activity bar graph along bottom
+  for (let i = 0; i < 20; i++) {
+    const v = 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2.2 + i * 0.65));
+    const bh = Math.round(v * 34);
+    ctx.fillStyle = i > 15 ? '#38bdf8' : '#1d4ed8';
+    ctx.fillRect(14 + i * 11.5, 128 - bh, 7, bh);
+  }
+  lcmTex.needsUpdate = true;
+}
+renderLCM(0);
+
+// Patch panel silkscreen faceplate texture (numbers 01-12)
+const patchFaceTex = makeCanvas(1024, 180, (ctx, w, h) => {
+  ctx.fillStyle = '#1b1f27';
+  ctx.fillRect(0, 0, w, h);
+  // Subtle horizontal brushed sheen
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  for (let y = 0; y < h; y += 2) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+  // Thin hairline accent
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(40, 18, w - 80, 2);
+  ctx.fillStyle = '#b4c0d0';
+  ctx.font = '600 18px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  // Map 12 ports across EARS (254 mm) -> canvas width 1024
+  for (let i = 0; i < 12; i++) {
+    const xMm = -94.6 + i * 17.2;
+    const cx = ((xMm + EARS / 2) / EARS) * w;
+    ctx.fillText(String(i + 1).padStart(2, '0'), cx, 46);
+  }
+  ctx.fillStyle = '#6c788a';
+  ctx.font = '600 13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('CAT6A · KEYSTONE', 42, h - 14);
+});
+
+// USW Lite 8 PoE front label strip texture
+const swFrontTex = makeCanvas(1024, 196, (ctx, w, h) => {
+  ctx.fillStyle = '#dfe2df';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#5c6675';
+  ctx.font = '700 17px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  // Switch width = 163.7 mm; 8 ports from x=-48 to x=+67.5 (pitch 16.5)
+  for (let i = 0; i < 8; i++) {
+    const xMm = -48 + i * 16.5;
+    const cx = ((xMm + 163.7 / 2) / 163.7) * w;
+    ctx.fillText(String(i + 1), cx, 42);
+    if (i < 4) {
+      ctx.fillStyle = '#d97706';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('\u26A1', cx + 16, 41);
+      ctx.fillStyle = '#5c6675';
+      ctx.font = '700 17px ui-monospace, monospace';
+    }
+  }
+  // Subtle PoE+ bracket bar under ports 1-4
+  const x1 = ((-48 + 163.7 / 2) / 163.7) * w - 28;
+  const x4 = ((-48 + 3 * 16.5 + 163.7 / 2) / 163.7) * w + 28;
+  ctx.fillStyle = 'rgba(217, 119, 6, 0.45)';
+  ctx.fillRect(x1, 166, x4 - x1, 4);
+  ctx.fillStyle = '#6b7280';
+  ctx.font = '600 13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('PoE+', x1, 184);
+});
+
+// Beelink ME Pro front brushed aluminum + CNC vent pattern + subtle branding
+const nasFrontTex = makeCanvas(512, 340, (ctx, w, h) => {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#5a6069');
+  g.addColorStop(0.5, '#4c525b');
+  g.addColorStop(1, '#434850');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  // Fine brushed streaks
+  for (let y = 0; y < h; y += 2) {
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.03)';
+    ctx.fillRect(0, y, w, 1);
+  }
+  // Modular drive-bay drawer seam line
+  ctx.fillStyle = '#1b1e23';
+  ctx.fillRect(18, h * 0.54, w - 36, 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(18, h * 0.54 + 4, w - 36, 1.5);
+
+  // CNC precision perforated air intake matrix (upper bay)
+  ctx.fillStyle = '#1c2026';
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 24; col++) {
+      const cx = 56 + col * 17.4;
+      const cy = 54 + row * 18;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Minimal laser-etched brand mark
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.58)';
+  ctx.font = '600 20px -apple-system, sans-serif';
+  ctx.letterSpacing = '2px';
+  ctx.fillText('Beelink', 34, 242);
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+  ctx.font = '500 14px ui-monospace, monospace';
+  ctx.fillText('ME PRO · 2-BAY', 34, 264);
+});
+
+// Shelf perforated ventilation tray texture
+const shelfVentTex = makeCanvas(512, 512, (ctx, w, h) => {
+  ctx.fillStyle = '#1c2027';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#090b0f';
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 6; c++) {
+      const x = 44 + c * 74;
+      const y = 38 + r * 45;
+      ctx.beginPath();
+      ctx.roundRect(x, y, 52, 16, 8);
+      ctx.fill();
+    }
+  }
+});
+
+// IndiHome ONT front status LED legend strip
+const ontStripTex = makeCanvas(512, 64, (ctx, w, h) => {
+  ctx.fillStyle = '#1f252f';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#9aa6b8';
+  ctx.font = 'bold 14px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  const names = ['PWR', 'PON', 'LOS', 'INT', 'LAN1', 'WLAN'];
+  names.forEach((n, i) => {
+    ctx.fillText(n, 64 + i * 76, 52);
+  });
+});
+
+// U7 Pro Wall clean subtle Ubiquiti "U" face texture
+const u7FaceTex = makeCanvas(512, 740, (ctx, w, h) => {
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, '#e3e5e0');
+  g.addColorStop(1, '#d4d7d1');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  // Subtle debossed minimal U emblem
+  ctx.strokeStyle = 'rgba(105, 116, 130, 0.38)';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 22, h * 0.42);
+  ctx.lineTo(w / 2 - 22, h * 0.47);
+  ctx.arc(w / 2, h * 0.47, 22, Math.PI, 0, true);
+  ctx.lineTo(w / 2 + 22, h * 0.42);
+  ctx.stroke();
+});
+
+// Rack rail U-number laser etching
+function makeRailTex(uCount) {
+  return makeCanvas(128, 1024, (ctx, w, h) => {
+    ctx.fillStyle = '#15181e';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#6c7788';
+    ctx.font = 'bold 20px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < uCount; i++) {
+      const y = ((i + 0.5) / uCount) * h;
+      // U boundary hairline
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(8, (i / uCount) * h, w - 16, 2);
+      ctx.fillStyle = '#7e8b9d';
+      ctx.fillText(`${i + 1}`, w * 0.25, y + 7);
+    }
+  });
+}
+
+// ---------- shared PBR materials ----------
+const M = {
+  aluFrame: new THREE.MeshStandardMaterial({
+    color: 0x2b303a, metalness: 0.82, roughness: 0.34,
+    bumpMap: brushedTex, bumpScale: 0.25,
+  }),
+  aluSilver: new THREE.MeshStandardMaterial({
+    color: 0xcbd2dc, metalness: 0.86, roughness: 0.26,
+    bumpMap: brushedTex, bumpScale: 0.2,
+  }),
+  aluDark: new THREE.MeshStandardMaterial({
+    color: 0x1a1e25, metalness: 0.72, roughness: 0.42,
+    bumpMap: brushedTex, bumpScale: 0.2,
+  }),
+  rail: new THREE.MeshStandardMaterial({
+    color: 0x16191f, metalness: 0.68, roughness: 0.45,
+  }),
+  screw: new THREE.MeshStandardMaterial({
+    color: 0xd8dee6, metalness: 0.94, roughness: 0.2,
+  }),
+  brass: new THREE.MeshStandardMaterial({
+    color: 0xd4a44a, metalness: 0.9, roughness: 0.28,
+  }),
+  rubber: new THREE.MeshStandardMaterial({
+    color: 0x111317, metalness: 0.04, roughness: 0.9,
+  }),
+  acrylic: new THREE.MeshPhysicalMaterial({
+    color: 0x8fb5d9,
+    metalness: 0.05,
+    roughness: 0.08,
+    transmission: 0.72,
+    thickness: 4,
+    ior: 1.49,
+    transparent: true,
+    opacity: 0.36,
+    reflectivity: 0.8,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    depthWrite: false,
+  }),
+  unifiWhite: new THREE.MeshStandardMaterial({
+    color: 0xdcdfdb, metalness: 0.03, roughness: 0.44,
+  }),
+  unifiFace: new THREE.MeshStandardMaterial({
+    map: u7FaceTex, metalness: 0.03, roughness: 0.42,
+  }),
+  ontWhite: new THREE.MeshStandardMaterial({
+    color: 0xd8dbe0, metalness: 0.05, roughness: 0.34,
+  }),
+  ontStrip: new THREE.MeshStandardMaterial({
+    map: ontStripTex, metalness: 0.15, roughness: 0.2,
+  }),
+  nasBody: new THREE.MeshStandardMaterial({
+    color: 0x565d68, metalness: 0.84, roughness: 0.3,
+    bumpMap: brushedTex, bumpScale: 0.3,
+  }),
+  nasFront: new THREE.MeshStandardMaterial({
+    map: nasFrontTex, metalness: 0.75, roughness: 0.34,
+  }),
+  patchFace: new THREE.MeshStandardMaterial({
+    map: patchFaceTex, metalness: 0.6, roughness: 0.44,
+  }),
+  swFront: new THREE.MeshStandardMaterial({
+    map: swFrontTex, metalness: 0.04, roughness: 0.36,
+  }),
+  shelfTray: new THREE.MeshStandardMaterial({
+    map: shelfVentTex, metalness: 0.65, roughness: 0.5,
+  }),
+  keystone: new THREE.MeshStandardMaterial({
+    color: 0xd5dae0, metalness: 0.05, roughness: 0.42,
+  }),
+  portMetal: new THREE.MeshStandardMaterial({
+    color: 0x9aa3b0, metalness: 0.88, roughness: 0.28,
+  }),
+  portDark: new THREE.MeshStandardMaterial({
+    color: 0x0a0c10, metalness: 0.1, roughness: 0.7,
+  }),
+  usbBlue: new THREE.MeshStandardMaterial({
+    color: 0x1d6fe8, metalness: 0.1, roughness: 0.4,
+  }),
+  fiberGreen: new THREE.MeshStandardMaterial({
+    color: 0x16a34a, metalness: 0.08, roughness: 0.35,
+  }),
+  glassBezel: new THREE.MeshPhysicalMaterial({
+    color: 0x070a10, metalness: 0.1, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05,
+  }),
+  lcmScreen: new THREE.MeshStandardMaterial({
+    map: lcmTex, emissiveMap: lcmTex,
+    emissive: new THREE.Color(0xffffff), emissiveIntensity: 1.55,
+    roughness: 0.15, metalness: 0.05,
+  }),
+  // Emissive LEDs (>1.35 triggers subtle UnrealBloomPass without affecting white plastic)
+  ledBlue: new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 3.1, roughness: 0.2,
+  }),
+  ledWhite: new THREE.MeshStandardMaterial({
+    color: 0xf0f9ff, emissive: 0xe0f2fe, emissiveIntensity: 2.7, roughness: 0.2,
+  }),
+  ledGreen: new THREE.MeshStandardMaterial({
+    color: 0x86efac, emissive: 0x22c55e, emissiveIntensity: 2.8, roughness: 0.2,
+  }),
+  ledAmber: new THREE.MeshStandardMaterial({
+    color: 0xfcd34d, emissive: 0xf59e0b, emissiveIntensity: 2.6, roughness: 0.2,
+  }),
+  ledRed: new THREE.MeshStandardMaterial({
+    color: 0xfca5a5, emissive: 0xef4444, emissiveIntensity: 2.6, roughness: 0.25,
+  }),
+  ledOff: new THREE.MeshStandardMaterial({
+    color: 0x2a303a, roughness: 0.4,
+  }),
+  // Cable jacket materials
+  cableCyan: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.45, metalness: 0.08 }),
+  cableWhite: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.48, metalness: 0.04 }),
+  cableTeal: new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.45, metalness: 0.08 }),
+  cableSlate: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metalness: 0.1 }),
+  cableAmber: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.46, metalness: 0.05 }),
+  cableFiber: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.05 }),
+  cablePower: new THREE.MeshStandardMaterial({ color: 0x171a20, roughness: 0.65, metalness: 0.05 }),
+  bootClear: new THREE.MeshPhysicalMaterial({
+    color: 0xdbeafe, roughness: 0.2, transmission: 0.5, transparent: true, opacity: 0.8,
+  }),
+  // Studio architecture materials (swapped on theme toggle)
+  desk: new THREE.MeshStandardMaterial({
+    map: woodDarkTex, roughness: 0.52, metalness: 0.04,
+  }),
+  wall: new THREE.MeshStandardMaterial({
+    map: wallDarkTex, roughness: 0.88, metalness: 0.02,
+  }),
+  deskEdgeGlow: new THREE.MeshStandardMaterial({
+    color: 0xffd7a8, emissive: 0xffb366, emissiveIntensity: 1.25, roughness: 0.4,
+  }),
+  contactShadow: new THREE.MeshBasicMaterial({
+    map: contactShadowTex, transparent: true, opacity: 0.65, depthWrite: false,
+  }),
+  leaderLine: new THREE.LineBasicMaterial({
+    color: 0x38bdf8, transparent: true, opacity: 0.38,
+  }),
 };
 
-// ---------- scene ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// ---------- renderer, studio environment & postprocessing ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
-const labels = new CSS2DRenderer();
-Object.assign(labels.domElement.style, { position: 'fixed', top: 0, left: 0, pointerEvents: 'none' });
-document.body.appendChild(labels.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+Object.assign(labelRenderer.domElement.style, {
+  position: 'fixed', top: '0', left: '0', pointerEvents: 'none', zIndex: '4',
+});
+document.body.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 5, 10000);
-camera.position.set(850, 700, 1250);
+scene.background = new THREE.Color(0x0c1017);
+scene.fog = new THREE.FogExp2(0x0c1017, 0.00028);
+
+// Studio HDRI reflections via RoomEnvironment
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+scene.environment = envRT.texture;
+scene.environmentIntensity = 0.72;
+pmrem.dispose();
+
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 5, 12000);
+camera.position.set(560, 470, 880);
+
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 260;
+controls.maxDistance = 2400;
+controls.maxPolarAngle = Math.PI * 0.495; // stay above the desk surface
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 2);
-sun.position.set(400, 900, 700);
-scene.add(sun);
-const grid = new THREE.GridHelper(2000, 40, 0x888888, 0x888888);
-grid.material.transparent = true; grid.material.opacity = .25;
-scene.add(grid);
-
-function label(parent, text, x, y, z) {
-  const el = document.createElement('div');
-  el.className = 'lbl'; el.textContent = text;
-  const o = new CSS2DObject(el);
-  o.position.set(x, y, z); o.center.set(0, .5);
-  parent.add(o);
+// Postprocessing: MSAA HDR RenderTarget + selective high-threshold UnrealBloomPass + OutputPass
+let composer = null;
+let bloomPass = null;
+try {
+  const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  });
+  composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.22, // strength — refined glow strictly on LEDs
+    0.38, // radius
+    1.38  // threshold — well above white polycarbonate so only true emissives bloom
+  );
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+} catch (_) {
+  composer = null;
 }
 
-let root;
-const $ = id => document.getElementById(id);
+// 3-point architectural studio lighting
+const hemi = new THREE.HemisphereLight(0xdce8ff, 0x2c221b, 0.58);
+scene.add(hemi);
+
+const keyLight = new THREE.DirectionalLight(0xfff6eb, 1.65);
+keyLight.position.set(520, 920, 680);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 150;
+keyLight.shadow.camera.far = 2400;
+keyLight.shadow.camera.left = -750;
+keyLight.shadow.camera.right = 750;
+keyLight.shadow.camera.top = 950;
+keyLight.shadow.camera.bottom = -250;
+keyLight.shadow.bias = -0.00035;
+keyLight.shadow.normalBias = 1.4;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x7cc4ff, 1.0);
+rimLight.position.set(-640, 560, -340);
+scene.add(rimLight);
+
+const fillLight = new THREE.DirectionalLight(0xcbd5e1, 0.38);
+fillLight.position.set(-420, 260, 640);
+scene.add(fillLight);
+
+// Dedicated soft rear inspection fill so back I/O ports & cabling read crisply in Rear view
+const rearLight = new THREE.DirectionalLight(0xdbeafe, 0.95);
+rearLight.position.set(280, 540, -860);
+scene.add(rearLight);
+
+// Subtle localized practical light from the warm desk strip
+const deskGlowLight = new THREE.PointLight(0xffa952, 11000, 820, 2);
+deskGlowLight.position.set(0, 60, -290);
+scene.add(deskGlowLight);
+
+// ---------- geometry helpers ----------
+const trackedGeos = [];
+function track(geo) { trackedGeos.push(geo); return geo; }
+
+function box(parent, w, h, d, mat, x = 0, y = 0, z = 0, shadow = true) {
+  const m = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), mat);
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = shadow;
+  m.receiveShadow = shadow;
+  parent.add(m);
+  return m;
+}
+
+function rbox(parent, w, h, d, r, mat, x = 0, y = 0, z = 0, shadow = true) {
+  const rad = Math.min(r, w * 0.45, h * 0.45, d * 0.45);
+  const m = new THREE.Mesh(track(new RoundedBoxGeometry(w, h, d, 4, rad)), mat);
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = shadow;
+  m.receiveShadow = shadow;
+  parent.add(m);
+  return m;
+}
+
+function cyl(parent, rt, rb, h, seg, mat, x = 0, y = 0, z = 0, rx = 0, rz = 0, shadow = true) {
+  const m = new THREE.Mesh(track(new THREE.CylinderGeometry(rt, rb, h, seg)), mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, 0, rz);
+  m.castShadow = shadow;
+  m.receiveShadow = shadow;
+  parent.add(m);
+  return m;
+}
+
+// Reusable tiny hex rack screw facing +Z
+const screwHeadGeo = new THREE.CylinderGeometry(2.8, 2.8, 2.2, 6);
+screwHeadGeo.rotateX(Math.PI / 2);
+const washerGeo = new THREE.CylinderGeometry(4.0, 4.0, 0.8, 16);
+washerGeo.rotateX(Math.PI / 2);
+
+function addRackScrews(parent, yBottom, h, zFace) {
+  const offsets = h > U * 1.4 ? [11, h - 11] : [11, h - 11];
+  for (const s of [-1, 1]) {
+    const x = s * (EARS / 2 - 7.5);
+    for (const dy of offsets) {
+      const w = new THREE.Mesh(washerGeo, M.rubber);
+      w.position.set(x, yBottom + dy, zFace + 0.4);
+      parent.add(w);
+      const sc = new THREE.Mesh(screwHeadGeo, M.screw);
+      sc.position.set(x, yBottom + dy, zFace + 1.6);
+      parent.add(sc);
+    }
+  }
+}
+
+// Reusable sculpted RJ45 port facing +Z (or -Z if dir = -1)
+function addRJ45(parent, x, yCenter, zFace, dir = 1, ledL = null, ledR = null) {
+  const g = new THREE.Group();
+  g.position.set(x, yCenter, zFace);
+  if (dir < 0) g.rotation.y = Math.PI;
+  parent.add(g);
+  // Metallic outer collar
+  const outer = new THREE.Mesh(track(new THREE.BoxGeometry(13.2, 11.2, 1.4)), M.portMetal);
+  outer.position.set(0, 0, 0.4);
+  g.add(outer);
+  // Dark recessed jack opening
+  const hole = new THREE.Mesh(track(new THREE.BoxGeometry(11.0, 9.0, 1.2)), M.portDark);
+  hole.position.set(0, -0.3, 0.75);
+  g.add(hole);
+  // Tiny latch notch at top
+  const notch = new THREE.Mesh(track(new THREE.BoxGeometry(4.4, 2.4, 1.2)), M.portDark);
+  notch.position.set(0, 4.2, 0.75);
+  g.add(notch);
+  // Gold contact pins inside
+  const pins = new THREE.Mesh(track(new THREE.BoxGeometry(7.2, 1.2, 0.6)), M.brass);
+  pins.position.set(0, -3.2, 0.9);
+  g.add(pins);
+  // Optional tiny link / PoE LEDs
+  if (ledL) {
+    const l = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 1.5, 0.8)), ledL);
+    l.position.set(-4.3, 4.3, 0.95);
+    g.add(l);
+  }
+  if (ledR) {
+    const r = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 1.5, 0.8)), ledR);
+    r.position.set(4.3, 4.3, 0.95);
+    g.add(r);
+  }
+}
+
+// Smooth 3D cable with sculpted RJ45 / fiber boots at endpoints
+function addCable(parent, points, radius, mat, plugs = { start: false, end: false }, bootMat = M.bootClear) {
+  const vecs = points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+  const curve = new THREE.CatmullRomCurve3(vecs, false, 'catmullrom', 0.35);
+  const segs = Math.max(20, points.length * 10);
+  const mesh = new THREE.Mesh(track(new THREE.TubeGeometry(curve, segs, radius, 8, false)), mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = false;
+  parent.add(mesh);
+
+  const placePlug = (t, invert) => {
+    const pos = curve.getPoint(t);
+    const tan = curve.getTangent(t).normalize();
+    if (invert) tan.negate();
+    const plug = new THREE.Group();
+    plug.position.copy(pos);
+    plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
+    // Strain-relief boot
+    const boot = new THREE.Mesh(track(new THREE.BoxGeometry(6.8, 6.2, 9.5)), bootMat);
+    boot.position.set(0, 0, 4.5);
+    plug.add(boot);
+    // Clear RJ45 head seated into jack
+    const head = new THREE.Mesh(track(new THREE.BoxGeometry(8.8, 7.2, 6.5)), M.bootClear);
+    head.position.set(0, 0, -1.5);
+    plug.add(head);
+    parent.add(plug);
+  };
+  if (plugs.start) placePlug(0, false);
+  if (plugs.end) placePlug(1, true);
+}
+
+// Soft contact shadow plane sitting just above a surface
+function addContactShadow(parent, w, d, x, y, z, opacity = 0.55) {
+  const mat = M.contactShadow.clone();
+  mat.opacity = opacity;
+  const p = new THREE.Mesh(track(new THREE.PlaneGeometry(w, d)), mat);
+  p.rotation.x = -Math.PI / 2;
+  p.position.set(x, y + 0.15, z);
+  parent.add(p);
+}
+
+// ---------- device builders ----------
+// Anchor records returned for dynamic cable routing
+const activeBlinkingLEDs = [];
+
+const DEV = {
+  patch: {
+    name: '12-Port Keystone Patch Panel',
+    short: 'Keystone Patch Panel',
+    u: 1,
+    panel: true,
+    draw(g, yBot, h, zPanelFront, anchors) {
+      // Faceplate with silkscreen port numbers
+      const face = new THREE.Mesh(track(new THREE.PlaneGeometry(EARS - 2, h - 2)), M.patchFace);
+      face.position.set(0, yBot + h / 2, zPanelFront + 0.15);
+      g.add(face);
+
+      anchors.patchFront = [];
+      anchors.patchBack = [];
+      const yPort = yBot + h * 0.44;
+      for (let i = 0; i < 12; i++) {
+        const x = -94.6 + i * 17.2;
+        // White keystone coupler bezel (front)
+        rbox(g, 15.0, 18.2, 2.8, 1.0, M.keystone, x, yPort - 9.1, zPanelFront + 1.2, false);
+        addRJ45(g, x, yPort, zPanelFront + 2.4, 1);
+        // Rear RJ45 coupler body extending behind faceplate
+        rbox(g, 14.8, 17.2, 24, 1.2, M.keystone, x, yPort - 8.6, zPanelFront - 14, true);
+        addRJ45(g, x, yPort, zPanelFront - 26, -1);
+        anchors.patchFront.push([x, yPort, zPanelFront + 3.2]);
+        anchors.patchBack.push([x, yPort, zPanelFront - 27.0]);
+      }
+    },
+  },
+
+  sw: {
+    name: 'UniFi USW Lite 8 PoE',
+    short: 'USW Lite 8 PoE',
+    u: 1,
+    dims: [163.7, 31.7, 99.6],
+    draw(g, yShelf, zf, anchors) {
+      const [w, h, d] = this.dims;
+      const zc = zf - d / 2;
+      addContactShadow(g, w + 18, d + 18, 0, yShelf, zc, 0.35);
+      // Tiny rubber feet
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        cyl(g, 5, 5, 1.2, 12, M.rubber, sx * (w / 2 - 16), yShelf + 0.6, zc + sz * (d / 2 - 14), 0, 0, false);
+      }
+      const yb = yShelf + 1.2;
+      rbox(g, w, h, d, 4.2, M.unifiWhite, 0, yb, zc);
+      // Crisp front graphic strip (port numbers + PoE+ bar)
+      const frontPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(w - 8, h - 6)), M.swFront);
+      frontPlane.position.set(0, yb + h / 2, zf + 0.12);
+      g.add(frontPlane);
+
+      // Left Ubiquiti blue status LED square
+      box(g, 5, 5, 1.2, M.ledBlue, -w / 2 + 12, yb + h / 2 - 2.5, zf + 0.3, false);
+
+      // 8 sculpted RJ45 ports
+      anchors.swPorts = [];
+      const activePorts = new Set([0, 1, 4, 5, 6, 7]);
+      for (let i = 0; i < 8; i++) {
+        const x = -48 + i * 16.5;
+        const yPort = yb + h * 0.48;
+        const isActive = activePorts.has(i);
+        const ledLink = isActive ? M.ledGreen.clone() : M.ledOff;
+        const ledPoe = (i === 0 || i === 1) ? M.ledAmber : M.ledOff;
+        if (isActive) activeBlinkingLEDs.push({ mat: ledLink, base: 2.0, phase: i * 1.7 + 0.5 });
+        addRJ45(g, x, yPort, zf + 0.15, 1, ledLink, ledPoe);
+        anchors.swPorts.push([x, yPort, zf + 1.2]);
+      }
+
+      // Rear DC barrel jack
+      cyl(g, 4.2, 4.2, 2.5, 14, M.portDark, w / 2 - 24, yb + 12, zf - d - 0.5, Math.PI / 2, 0, false);
+      anchors.swPower = [w / 2 - 24, yb + 12, zf - d - 2];
+    },
+  },
+
+  ucg: {
+    name: 'UniFi Cloud Gateway Ultra',
+    short: 'Cloud Gateway Ultra',
+    u: 1,
+    dims: [141.8, 30, 127.6],
+    draw(g, yShelf, zf, anchors) {
+      const [w, h, d] = this.dims;
+      const zc = zf - d / 2;
+      addContactShadow(g, w + 18, d + 18, 0, yShelf, zc, 0.38);
+      // Recessed subtle dark base pad
+      rbox(g, w - 12, 2.4, d - 12, 2, M.rubber, 0, yShelf, zc, false);
+      const yb = yShelf + 2.0;
+      rbox(g, w, h - 2, d, 4.8, M.unifiWhite, 0, yb, zc);
+      // Subtle top perimeter bevel line
+      box(g, w - 16, 0.6, d - 16, M.aluSilver, 0, yb + h - 2.3, zc, false);
+
+      // Front glossy black screen bezel + live 0.96" OLED LCM display
+      const lx = -w / 2 + 28;
+      const ly = yb + (h - 2) / 2;
+      rbox(g, 29, 16, 1.6, 1.8, M.glassBezel, lx, ly - 8, zf + 0.1, false);
+      const screen = new THREE.Mesh(track(new THREE.PlaneGeometry(24.5, 13)), M.lcmScreen);
+      screen.position.set(lx, ly, zf + 0.98);
+      g.add(screen);
+
+      // Subtle glowing blue status pip beside screen
+      box(g, 14, 1.6, 0.8, M.ledBlue, w / 2 - 24, yb + 4.5, zf + 0.2, false);
+
+      // Rear ports: 2.5GbE WAN + 4x 1GbE LAN + USB-C power
+      const zr = zf - d - 0.15;
+      const yPort = yb + 12;
+      addRJ45(g, -42, yPort, zr, -1, M.ledBlue, M.ledGreen); // WAN 2.5GbE
+      anchors.ucgWan = [-42, yPort, zr - 1.2];
+      for (let i = 0; i < 4; i++) {
+        const px = -14 + i * 16.5;
+        addRJ45(g, px, yPort, zr, -1, i === 0 ? M.ledGreen : M.ledOff, M.ledOff);
+        if (i === 0) anchors.ucgLan = [px, yPort, zr - 1.2];
+      }
+      // USB-C power port
+      rbox(g, 9.5, 4.2, 2, 1.5, M.portDark, 54, yPort - 2.1, zr - 0.3, false);
+      anchors.ucgPower = [54, yPort, zr - 1.5];
+    },
+  },
+
+  ont: {
+    name: 'IndiHome ONT (model TBD)',
+    short: 'IndiHome ONT',
+    u: 2,
+    dims: [185, 32, 140],
+    draw(g, yShelf, zf, anchors) {
+      const [w, h, d] = this.dims;
+      const zc = zf - d / 2;
+      addContactShadow(g, w + 18, d + 18, 0, yShelf, zc, 0.36);
+      const yb = yShelf + 1.5;
+      // Sleek chamfered glossy-white ISP router body
+      rbox(g, w, h, d, 5.5, M.ontWhite, 0, yb, zc);
+      // Recessed dark ventilation band around side/front lower half
+      rbox(g, w + 0.6, 6, d - 16, 1.5, M.aluDark, 0, yb + 4, zc, false);
+
+      // Front recessed smoked status LED strip
+      rbox(g, 118, 12.5, 1.6, 2, M.ontStrip, -14, yb + 12, zf + 0.1, false);
+      const ledColors = [M.ledGreen, M.ledGreen, M.ledOff, M.ledGreen, M.ledGreen, M.ledOff];
+      ledColors.forEach((lm, i) => {
+        const m = lm === M.ledGreen ? lm.clone() : lm;
+        if (i === 3 || i === 4) activeBlinkingLEDs.push({ mat: m, base: 2.1, phase: i * 2.1 });
+        box(g, 3.8, 2.2, 1.0, m, -14 - 44 + i * 17.5, yb + 18.5, zf + 0.7, false);
+      });
+
+      // Dual articulated white Wi-Fi antennas (tucked neatly low inside 2U slot)
+      for (const s of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(s * (w / 2 - 14), yb + h * 0.52, zf - d + 8);
+        cyl(pivot, 4.2, 4.2, 10, 12, M.ontWhite, 0, 0, 0, 0, Math.PI / 2, true);
+        const blade = new THREE.Mesh(track(new RoundedBoxGeometry(9, 76, 4.2, 3, 2)), M.ontWhite);
+        blade.position.set(0, 38, 0);
+        const arm = new THREE.Group();
+        arm.rotation.z = s * 1.38; // folded nearly flat (~11 deg) cleanly inside 2U headroom
+        arm.rotation.x = -0.08;
+        arm.add(blade);
+        pivot.add(arm);
+        g.add(pivot);
+      }
+
+      // Rear ports: Green SC/APC fiber port + 4 LAN ports + DC power
+      const zr = zf - d - 0.15;
+      const yPort = yb + 13;
+      rbox(g, 11, 10, 4, 1.2, M.fiberGreen, -62, yPort - 5, zr - 1.5, false);
+      anchors.ontFiber = [-62, yPort, zr - 4.0];
+      for (let i = 0; i < 4; i++) {
+        const px = -26 + i * 16.5;
+        addRJ45(g, px, yPort, zr, -1, i === 0 ? M.ledGreen : M.ledOff, M.ledOff);
+        if (i === 0) anchors.ontLan = [px, yPort, zr - 1.2];
+      }
+      cyl(g, 4.2, 4.2, 3, 12, M.portDark, 56, yPort, zr - 1, Math.PI / 2, 0, false);
+      anchors.ontPower = [56, yPort, zr - 2];
+    },
+  },
+
+  nas: {
+    name: 'Beelink ME Pro (2-bay)',
+    short: 'Beelink ME Pro 2-Bay',
+    u: 3,
+    dims: [166, 112, 121],
+    draw(g, yShelf, zf, anchors) {
+      const [w, h, d] = this.dims;
+      const zc = zf - d / 2;
+      addContactShadow(g, w + 22, d + 22, 0, yShelf, zc, 0.45);
+      // 4 machined anti-vibration silicone feet
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        cyl(g, 8, 9, 3.2, 16, M.rubber, sx * (w / 2 - 20), yShelf + 1.6, zc + sz * (d / 2 - 18), 0, 0, true);
+      }
+      const yb = yShelf + 3.0;
+      const bodyH = h - 3.0;
+      // Anodized space-grey aluminum unibody shell
+      rbox(g, w, bodyH, d, 9.5, M.nasBody, 0, yb, zc);
+
+      // Slightly recessed precision CNC front fascia
+      const frontW = w - 12, frontH = bodyH - 12;
+      const fascia = new THREE.Mesh(track(new THREE.PlaneGeometry(frontW, frontH)), M.nasFront);
+      fascia.position.set(0, yb + bodyH / 2, zf + 0.18);
+      g.add(fascia);
+      // Subtle recessed perimeter frame bezel
+      box(g, frontW + 2, 1.4, 1.4, M.aluDark, 0, yb + bodyH - 6.5, zf + 0.05, false);
+      box(g, frontW + 2, 1.4, 1.4, M.aluDark, 0, yb + 5.2, zf + 0.05, false);
+
+      // Front circular power button with subtle glowing halo ring (lower right)
+      const pbx = w / 2 - 26, pby = yb + 24;
+      cyl(g, 6.2, 6.2, 1.5, 24, M.ledWhite, pbx, pby, zf + 0.3, Math.PI / 2, 0, false);
+      cyl(g, 4.9, 4.9, 2.0, 24, M.aluSilver, pbx, pby, zf + 0.6, Math.PI / 2, 0, false);
+
+      // Front USB 3.2 Gen 2 Type-A port (with blue tongue)
+      const ux = w / 2 - 50, uy = yb + 24;
+      box(g, 13.5, 6.2, 1.6, M.portMetal, ux, uy - 3.1, zf + 0.2, false);
+      box(g, 11.5, 4.4, 1.2, M.portDark, ux, uy - 2.2, zf + 0.5, false);
+      box(g, 9.5, 1.4, 1.2, M.usbBlue, ux, uy - 0.4, zf + 0.7, false);
+
+      // Soft recessed ambient status bar along bottom center
+      box(g, 38, 2.0, 1.0, M.ledBlue, -8, yb + 10.5, zf + 0.4, false);
+
+      // Rear I/O: dual RJ45 (5GbE + 2.5GbE), HDMI, USB-C, blower exhaust grille, DC in
+      const zr = zf - d - 0.15;
+      // Upper circular blower vent
+      cyl(g, 28, 28, 1.4, 28, M.portDark, 0, yb + bodyH * 0.66, zr - 0.1, Math.PI / 2, 0, false);
+      cyl(g, 22, 22, 1.6, 20, M.aluDark, 0, yb + bodyH * 0.66, zr - 0.2, Math.PI / 2, 0, false);
+      // 5GbE & 2.5GbE Ethernet ports
+      const nasLink = M.ledAmber.clone();
+      activeBlinkingLEDs.push({ mat: nasLink, base: 2.0, phase: 4.2 });
+      addRJ45(g, -36, yb + 22, zr, -1, nasLink, M.ledGreen); // 5GbE active
+      addRJ45(g, -16, yb + 22, zr, -1, M.ledOff, M.ledOff);  // 2.5GbE spare
+      anchors.nasLan = [-36, yb + 22, zr - 1.2];
+      // HDMI & USB-C
+      rbox(g, 14, 5, 1.5, 1, M.portDark, 10, yb + 19.5, zr - 0.2, false);
+      rbox(g, 9.5, 4, 1.5, 1.2, M.portDark, 28, yb + 20, zr - 0.2, false);
+      // 19V DC power jack
+      cyl(g, 4.8, 4.8, 2.5, 14, M.portDark, 52, yb + 22, zr - 0.5, Math.PI / 2, 0, false);
+      anchors.nasPower = [52, yb + 22, zr - 2];
+    },
+  },
+
+  pdu: {
+    name: '1U Power Strip · Type-F (suggested)',
+    short: '1U PDU (Type-F)',
+    u: 1,
+    panel: true,
+    draw(g, yBot, h, zPanelFront, anchors) {
+      // Rear metal PDU body box
+      rbox(g, OPEN - 6, h - 6, 46, 2, M.aluDark, 0, yBot + 3, zPanelFront - 25);
+      // Illuminated red master rocker switch (left)
+      const sx = -86, sy = yBot + h / 2;
+      rbox(g, 20, 26, 4, 1.5, M.rubber, sx, sy - 13, zPanelFront + 1.2, false);
+      const rocker = new THREE.Mesh(track(new RoundedBoxGeometry(14, 20, 5, 2, 1)), M.ledRed);
+      rocker.position.set(sx, sy, zPanelFront + 3.2);
+      rocker.rotation.x = 0.22;
+      g.add(rocker);
+      // Tiny surge green LED
+      cyl(g, 2.0, 2.0, 1.4, 12, M.ledGreen, -67, sy, zPanelFront + 1.2, Math.PI / 2, 0, false);
+
+      // 4 Indonesian / EU Type-F Schuko recessed circular sockets
+      for (let i = 0; i < 4; i++) {
+        const ox = -42 + i * 42;
+        const oy = yBot + h / 2;
+        // Raised outer bevel ring
+        cyl(g, 15.8, 16.4, 3.2, 28, M.rubber, ox, oy, zPanelFront + 1.4, Math.PI / 2, 0, false);
+        // Dark recessed round well
+        cyl(g, 13.4, 13.4, 2.0, 28, M.portDark, ox, oy, zPanelFront + 2.3, Math.PI / 2, 0, false);
+        // Inner socket face plate
+        cyl(g, 12.6, 12.6, 0.8, 28, M.aluDark, ox, oy, zPanelFront + 2.7, Math.PI / 2, 0, false);
+        // Twin pin holes
+        for (const ps of [-1, 1]) {
+          cyl(g, 2.2, 2.2, 1.2, 12, M.portDark, ox + ps * 5.8, oy, zPanelFront + 3.1, Math.PI / 2, 0, false);
+        }
+        // Brass top & bottom ground clips
+        for (const gs of [-1, 1]) {
+          box(g, 3.2, 2.2, 2.2, M.brass, ox, oy + gs * 11.2 - 1.1, zPanelFront + 2.4, false);
+        }
+      }
+      anchors.pduRear = [86, yBot + h / 2, zPanelFront - 48];
+    },
+  },
+
+  blank: {
+    name: 'Vented 1U Blank (spare)',
+    short: 'Spare 1U',
+    u: 1,
+    panel: true,
+    draw(g, yBot, h, zPanelFront) {
+      // Subtle CNC ventilation slots across the blank plate
+      for (let i = 0; i < 8; i++) {
+        const x = -84 + i * 24;
+        rbox(g, 16, 4.5, 1.2, 2, M.portDark, x, yBot + h * 0.5 - 6.5, zPanelFront + 0.1, false);
+        rbox(g, 16, 4.5, 1.2, 2, M.portDark, x, yBot + h * 0.5 + 2.0, zPanelFront + 0.1, false);
+      }
+    },
+  },
+};
+
+// Build sculpted U7 Pro Wall (+ optional aluminum table stand)
+function buildU7ProWall(parent, onStand, anchors, worldOffset) {
+  const [aw, ah, ad] = [103, 150, 36];
+  const g = new THREE.Group();
+  parent.add(g);
+
+  const apUnit = new THREE.Group();
+  // Rear brushed aluminum heatsink backing plate
+  rbox(apUnit, aw - 6, ah - 6, 10, 6, M.aluSilver, 0, 3, -ad / 2 + 5);
+  // Front rounded matte-white polycarbonate shell
+  rbox(apUnit, aw, ah, ad - 8, 8.5, M.unifiWhite, 0, 0, 4);
+  // Minimal embossed U front plane
+  const face = new THREE.Mesh(track(new THREE.PlaneGeometry(aw - 12, ah - 12)), M.unifiFace);
+  face.position.set(0, ah / 2, ad / 2 + 0.15);
+  apUnit.add(face);
+  // Signature soft glowing horizontal UniFi LED bar (lower front face)
+  rbox(apUnit, 24, 2.6, 1.2, 1.0, M.ledBlue, 0, 20, ad / 2 + 0.25, false);
+
+  if (onStand) {
+    // Official UACC-U7-Pro-Wall-TS machined brushed aluminum table stand
+    addContactShadow(g, 114, 102, 0, 0, 0, 0.42);
+    // Weighted chamfered aluminum base plate
+    rbox(g, 92, 6.5, 80, 3.0, M.aluSilver, 0, 1.0, 0);
+    rbox(g, 86, 1.4, 74, 2.0, M.rubber, 0, 0, 0, false);
+    // Angled sleek brushed-aluminum neck spine supporting the back of the AP
+    const neck = new THREE.Mesh(track(new RoundedBoxGeometry(44, 96, 8, 3, 2.5)), M.aluSilver);
+    neck.position.set(0, 52, -16);
+    neck.rotation.x = -0.14;
+    neck.castShadow = true;
+    neck.receiveShadow = true;
+    g.add(neck);
+    // Slight 8° ergonomic upward tilt for desktop display
+    apUnit.position.set(0, 14, 6);
+    apUnit.rotation.x = -0.14;
+    g.add(apUnit);
+
+    anchors.apPort = [
+      worldOffset[0],
+      worldOffset[1] + 22,
+      worldOffset[2] - 18,
+    ];
+  } else {
+    // Wall-mounted flush on rear aluminum bracket
+    rbox(g, aw - 16, ah - 18, 4, 2, M.aluSilver, 0, 9, 2, false);
+    apUnit.position.set(0, 0, ad / 2 + 3);
+    g.add(apUnit);
+    // Clean white paintable surface cable raceway running vertically down the wall
+    const raceH = Math.max(180, worldOffset[1] - 115);
+    rbox(g, 14, raceH, 8, 2, M.unifiWhite, 0, -raceH + 5, 4, true);
+
+    anchors.apPort = [
+      worldOffset[0],
+      worldOffset[1] - raceH + 12,
+      worldOffset[2] + 8,
+    ];
+  }
+  return g;
+}
+
+// ---------- studio backdrop (desk + architectural wall + fiber rosette) ----------
+const studioGroup = new THREE.Group();
+scene.add(studioGroup);
+
+let deskMesh, wallMesh, wallBaseboard, deskGlowStrip;
+function buildStudio(zWall) {
+  while (studioGroup.children.length) {
+    const ch = studioGroup.children[0];
+    studioGroup.remove(ch);
+    if (ch.geometry) ch.geometry.dispose();
+  }
+
+  // Thick solid wood desktop slab (top surface at y = 0)
+  const deskDepth = 960;
+  const deskZ = zWall + deskDepth / 2;
+  deskMesh = new THREE.Mesh(new RoundedBoxGeometry(2600, 44, deskDepth, 3, 4), M.desk);
+  deskMesh.position.set(0, -22, deskZ);
+  deskMesh.receiveShadow = true;
+  deskMesh.castShadow = true;
+  studioGroup.add(deskMesh);
+
+  // Subtle recessed brushed-aluminum cable grommet in desk behind rack
+  const grom = new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 3, 32), M.aluFrame);
+  grom.position.set(0, 0.5, zWall + 54);
+  grom.receiveShadow = true;
+  studioGroup.add(grom);
+  const gromHole = new THREE.Mesh(new THREE.CylinderGeometry(21, 21, 3.4, 32), M.portDark);
+  gromHole.position.set(0, 0.6, zWall + 54);
+  studioGroup.add(gromHole);
+
+  // Single-sided architectural wall facing +Z so orbiting behind the rack reveals rear I/O & cabling cleanly
+  wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(3800, 2000), M.wall);
+  wallMesh.position.set(0, 820, zWall);
+  wallMesh.receiveShadow = true;
+  studioGroup.add(wallMesh);
+
+  // Subtle ambient warm LED backlight strip tucked along the back edge of the desk
+  deskGlowStrip = new THREE.Mesh(new THREE.BoxGeometry(1100, 4, 6), M.deskEdgeGlow);
+  deskGlowStrip.position.set(0, 2, zWall + 4);
+  studioGroup.add(deskGlowStrip);
+
+  // Clean wall-mounted brush pass-through plate behind the rack (tucked subtly left)
+  const wp = new THREE.Mesh(new RoundedBoxGeometry(82, 82, 6, 3, 3), M.aluFrame);
+  wp.position.set(-145, 165, zWall + 3);
+  wp.castShadow = true; wp.receiveShadow = true;
+  studioGroup.add(wp);
+  const wpSlot = new THREE.Mesh(new THREE.BoxGeometry(30, 44, 7), M.rubber);
+  wpSlot.position.set(-145, 165, zWall + 3.4);
+  studioGroup.add(wpSlot);
+
+  // Subtle IndiHome Fiber Optic Rosette box on the wall behind right edge
+  const ros = new THREE.Mesh(new RoundedBoxGeometry(68, 68, 16, 3, 4), M.ontWhite);
+  ros.position.set(150, 140, zWall + 8);
+  ros.castShadow = true; ros.receiveShadow = true;
+  studioGroup.add(ros);
+  const rosPort = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 8), M.fiberGreen);
+  rosPort.position.set(150, 108, zWall + 8);
+  studioGroup.add(rosPort);
+
+  deskGlowLight.position.set(0, 55, zWall + 25);
+}
+
+// ---------- scene build & dynamic rebuild ----------
+let root = null;
+let cableGroup = null;
+const slotLabelMap = new Map(); // slotKey -> { lblEl, rowEl, yMid }
+const calloutObjects = [];
+
+function disposeRoot() {
+  if (root) {
+    // Explicitly remove CSS2DObjects so their DOM nodes cleanly detach
+    root.traverse(obj => {
+      if (obj.isCSS2DObject && obj.element && obj.element.parentNode) {
+        obj.element.parentNode.removeChild(obj.element);
+      }
+    });
+    scene.remove(root);
+    root = null;
+  }
+  for (const g of trackedGeos) g.dispose();
+  trackedGeos.length = 0;
+  activeBlinkingLEDs.length = 0;
+  slotLabelMap.clear();
+  calloutObjects.length = 0;
+}
+
+function addCallout(parent, slotText, titleText, xAnchor, yAnchor, zAnchor, xRackEdge, slotKey, isHead = false) {
+  // Clean horizontal leader line from rack edge to callout badge
+  if (xRackEdge !== null) {
+    const pts = [
+      new THREE.Vector3(xRackEdge, yAnchor, zAnchor),
+      new THREE.Vector3(xAnchor - 4, yAnchor, zAnchor),
+    ];
+    const line = new THREE.Line(track(new THREE.BufferGeometry().setFromPoints(pts)), M.leaderLine);
+    parent.add(line);
+  }
+  const el = document.createElement('div');
+  el.className = 'lbl' + (isHead ? ' head' : '');
+  el.innerHTML = slotText
+    ? `<span class="u">${slotText}</span><span>${titleText}</span>`
+    : `<span>${titleText}</span>`;
+  const obj = new CSS2DObject(el);
+  obj.position.set(xAnchor, yAnchor, zAnchor);
+  obj.center.set(0, 0.5);
+  parent.add(obj);
+  calloutObjects.push(obj);
+  if (slotKey) slotLabelMap.set(slotKey, { lblEl: el, yMid: yAnchor });
+  return el;
+}
+
+let currentRackH = 573;
 
 function build() {
-  const state = { rack: $('rack').value, ont: $('ont').value, ap: $('ap').value };
+  disposeRoot();
   const R = RACKS[state.rack];
-  if (root) scene.remove(root);   // CSS2DObjects drop their DOM node on 'removed'
-  root = new THREE.Group(); scene.add(root);
+  const D = R.d;
+  const inner = R.u * U;
+  const rackBottom = FEET + PLATE;
+  const rackTop = rackBottom + inner;
+  const H = rackTop + PLATE;
+  currentRackH = H;
+  const zRail = D / 2 - 14;
+  const zWall = -D / 2 - 175;
 
-  const D = R.d, inner = R.u * U, H = inner + 2 * PLATE, zRail = D / 2 - 12;
+  buildStudio(zWall);
 
-  // Rack frame: alu top/bottom plates, acrylic sides, 4 rails, carry handle.
-  box(root, OUT_W, PLATE, D, M.alu, 0, 0);
-  box(root, OUT_W, PLATE, D, M.alu, 0, PLATE + inner);
-  for (const s of [-1, 1]) {
-    box(root, 4, inner, D, M.acrylic, s * (OUT_W / 2 - 2), PLATE);
-    for (const z of [zRail, -zRail]) box(root, 14, inner, 3, M.rail, s * (EARS / 2 - 7), PLATE, z);
-    box(root, 10, 28, 10, M.rail, s * 70, H, 0);
+  root = new THREE.Group();
+  scene.add(root);
+
+  // Soft contact shadow directly underneath the DeskPi RackMate on the desk
+  addContactShadow(root, OUT_W + 90, D + 90, 0, 0, 0, 0.72);
+
+  // 4 chamfered rubber anti-slip feet
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    cyl(root, 15, 17, FEET, 20, M.rubber, sx * (OUT_W / 2 - 28), FEET / 2, sz * (D / 2 - 28));
   }
-  box(root, 150, 8, 14, M.rail, 0, H + 28, 0);
-  label(root, `DeskPi RackMate ${state.rack} · ${R.u}U · ${OUT_W}×${D}×${Math.round(H)} mm`, OUT_W / 2 + 20, H + 20, 0);
 
-  // Rack contents, top to bottom. Patch panel right above the switch so patch cords stay short.
-  // PDU goes at the bottom only if there is room; blanks fill whatever is left.
+  // Die-cast anodized aluminum bottom & top plates
+  rbox(root, OUT_W, PLATE, D, 4.5, M.aluFrame, 0, FEET, 0);
+  rbox(root, OUT_W, PLATE, D, 4.5, M.aluFrame, 0, rackTop, 0);
+
+  // Subtle recessed vent grille detail on top aluminum plate
+  for (let i = -3; i <= 3; i++) {
+    rbox(root, 110, 1.2, 5, 1.5, M.portDark, 0, H - 0.5, i * 16 - 10, false);
+  }
+
+  // 4 corner structural aluminum pillars + 4 recessed mounting rails (with U-number silkscreen)
+  const railTex = makeRailTex(R.u);
+  const railMatFront = new THREE.MeshStandardMaterial({
+    map: railTex, metalness: 0.65, roughness: 0.42,
+  });
+
+  // Cage-nut square hole instancing for ultra-authentic 10" rack rails
+  const holeGeo = track(new THREE.BoxGeometry(5.5, 5.5, 4.2));
+  const holeCount = R.u * 3 * 4;
+  const holeInst = new THREE.InstancedMesh(holeGeo, M.portDark, holeCount);
+  const dummy = new THREE.Object3D();
+  let hIdx = 0;
+
+  for (const sx of [-1, 1]) {
+    // Structural front & rear corner posts
+    for (const sz of [-1, 1]) {
+      rbox(root, 12, inner + 4, 12, 2.5, M.aluFrame, sx * (OUT_W / 2 - 8), rackBottom - 2, sz * (D / 2 - 8));
+    }
+    // Tinted translucent acrylic side panels + 4 machined stainless standoff thumbscrews per side
+    const sideX = sx * (OUT_W / 2 - 2.5);
+    const panel = new THREE.Mesh(track(new RoundedBoxGeometry(4, inner - 6, D - 24, 2, 1.5)), M.acrylic);
+    panel.position.set(sideX, rackBottom + inner / 2, 0);
+    root.add(panel);
+
+    for (const sy of [rackBottom + 24, rackTop - 24]) {
+      for (const sz of [D / 2 - 28, -D / 2 + 28]) {
+        cyl(root, 4.2, 4.2, 5.5, 16, M.screw, sx * (OUT_W / 2 + 0.5), sy, sz, 0, Math.PI / 2, false);
+      }
+    }
+
+    // Front & rear 10" EIA vertical mounting rails
+    for (const z of [zRail, -zRail]) {
+      const rx = sx * (EARS / 2 - 7.5);
+      box(root, 15, inner, 3.2, z > 0 ? railMatFront : M.rail, rx, rackBottom, z);
+      for (let u = 0; u < R.u; u++) {
+        for (let k = 0; k < 3; k++) {
+          const hy = rackBottom + u * U + 6.35 + k * 15.875;
+          dummy.position.set(rx + sx * 1.2, hy, z);
+          dummy.updateMatrix();
+          holeInst.setMatrixAt(hIdx++, dummy.matrix);
+        }
+      }
+    }
+
+    // Authentic DeskPi RackMate side-mounted top carry handles (runs front-to-back along left & right edges!)
+    const hx = sx * (OUT_W / 2 - 20);
+    const hLen = Math.min(130, D - 66);
+    for (const sz of [-1, 1]) {
+      cyl(root, 5.5, 6.2, 26, 16, M.aluSilver, hx, H + 13, sz * (hLen / 2));
+      cyl(root, 8.5, 8.5, 3, 16, M.aluFrame, hx, H + 1.5, sz * (hLen / 2));
+    }
+    // Rounded horizontal handle bar connecting the front & rear posts
+    cyl(root, 5.5, 5.5, hLen + 11, 18, M.aluFrame, hx, H + 26, 0, Math.PI / 2, 0);
+  }
+  holeInst.instanceMatrix.needsUpdate = true;
+  root.add(holeInst);
+
+  // Header callout for rack (clears top carry handles cleanly)
+  addCallout(
+    root,
+    `${R.u}U`,
+    `${R.name} \u00B7 ${OUT_W}\u00D7${D}\u00D7${Math.round(H)} mm`,
+    OUT_W / 2 + 54, H + 42, 0,
+    OUT_W / 2 - 12,
+    null,
+    true
+  );
+
+  // Populate rack slots top-to-bottom
   const items = ['patch', 'sw', 'ucg', ...(state.ont === 'rack' ? ['ont'] : []), 'nas'];
   let used = items.reduce((s, k) => s + DEV[k].u, 0);
-  const pdu = used < R.u;
-  if (pdu) used++;
+  const hasPdu = used < R.u;
+  if (hasPdu) used++;
   for (let i = used; i < R.u; i++) items.push('blank');
-  if (pdu) items.push('pdu');
+  if (hasPdu) items.push('pdu');
 
-  const list = [], warn = [];
-  let top = PLATE + inner, slot = 1;
+  const anchors = {};
+  const manifestRows = [];
+  const warns = [];
+
+  let top = rackTop;
+  let slot = 1;
+
   for (const k of items) {
-    const dev = DEV[k], h = dev.u * U, y = top - h, g = new THREE.Group();
+    const dev = DEV[k];
+    const h = dev.u * U;
+    const y = top - h;
+    const g = new THREE.Group();
     root.add(g);
-    if (y < PLATE - 1) { warn.push(`${dev.name} does not fit — rack is over capacity.`); break; }
-    if (dev.panel) {
-      box(g, EARS, h - 1, 3, M.alu, 0, y + .5, zRail + 3);
-      dev.draw(g, y + (h - 24) / 2 - 10 + .5, zRail + 4.5);
-    } else {
-      // 10" shelf: ears + front lip + tray, device sits on the tray.
-      for (const s of [-1, 1]) box(g, 16, h - 1, 3, M.alu, s * (EARS / 2 - 8), y + .5, zRail + 3);
-      box(g, OPEN, 8, 2, M.alu, 0, y + .5, zRail + 2);
-      box(g, OPEN, 2, D - 30, M.alu, 0, y + .5, 0);
-      dev.draw(g, y + 2.5, zRail - 6);
-      if (dev.dims[2] > D - 40) warn.push(`${dev.name} (${dev.dims[2]} mm deep) is tight in a ${D} mm deep rack.`);
-      if (dev.dims[1] > h - 4) warn.push(`${dev.name} is taller than its ${dev.u}U slot.`);
+
+    if (y < rackBottom - 1) {
+      warns.push(`${dev.name} does not fit — ${R.name} is over capacity.`);
+      break;
     }
-    const pos = dev.u > 1 ? `U${slot}–${slot + dev.u - 1}` : `U${slot}`;
-    if (k !== 'blank') label(g, `${pos} ${dev.name}`, OUT_W / 2 + 20, y + h / 2, zRail);
-    list.push(`<li><span>${pos}</span>${dev.name}</li>`);
-    top = y; slot += dev.u;
+
+    const pos = dev.u > 1 ? `U${slot}\u2013${slot + dev.u - 1}` : `U${slot}`;
+    const slotKey = `${k}-${slot}`;
+
+    if (dev.panel) {
+      // 1U anodized aluminum panel + stainless mounting screws
+      const panelFront = zRail + 4.8;
+      rbox(g, EARS, h - 1.2, 3.2, 0.8, M.aluDark, 0, y + 0.6, zRail + 3.2);
+      addRackScrews(g, y + 0.6, h - 1.2, panelFront);
+      dev.draw(g, y + 0.6, h - 1.2, panelFront, anchors);
+    } else {
+      // 10" ventilated cantilever shelf (ears + front lip + perforated tray + folded side ribs)
+      const earFront = zRail + 4.8;
+      for (const s of [-1, 1]) {
+        rbox(g, 16, h - 1.4, 3.0, 0.8, M.aluDark, s * (EARS / 2 - 8), y + 0.7, zRail + 3.2);
+        // Side stiffening flange
+        box(g, 2.2, 11, D - 40, M.aluDark, s * (OPEN / 2 - 2), y + 2.8, -4);
+      }
+      addRackScrews(g, y + 0.7, h - 1.4, earFront);
+      // Folded front retention lip
+      box(g, OPEN, 6.5, 2.2, M.aluDark, 0, y + 0.7, zRail + 2.0);
+      // Perforated shelf floor
+      box(g, OPEN - 2, 2.4, D - 36, M.shelfTray, 0, y + 0.7, -3);
+
+      const zDevFront = zRail - 3;
+      dev.draw(g, y + 3.1, zDevFront, anchors);
+
+      if (dev.dims[2] > D - 42) {
+        warns.push(`${dev.short} (${dev.dims[2]} mm deep) is tight inside a ${D} mm deep rack.`);
+      }
+    }
+
+    if (k !== 'blank') {
+      addCallout(
+        g, pos, dev.short,
+        OUT_W / 2 + 54, y + h / 2, zRail + 4,
+        OUT_W / 2 + 4,
+        slotKey
+      );
+    }
+    manifestRows.push({ key: slotKey, pos, name: dev.name, blank: k === 'blank', yMid: y + h / 2 });
+    top = y;
+    slot += dev.u;
   }
 
-  // Back wall, used for anything that is not in the rack.
-  const zWall = -D / 2 - 180;
-  box(root, 1600, 1300, 10, M.wall, 0, 0, zWall - 5);
-  const wallFront = zWall + 0.5;
+  // U7 Pro Wall placement (rack top on table stand OR wall mounted)
+  const apWorld = state.ap === 'top'
+    ? [0, H, 12]
+    : [290, H + 15, zWall + 0.5];
+  const apGroup = buildU7ProWall(root, state.ap === 'top', anchors, apWorld);
+  apGroup.position.set(apWorld[0], apWorld[1], apWorld[2]);
 
-  const ap = new THREE.Group(); root.add(ap);
-  const [aw, ah, ad] = [103, 150, 36];    // U7 Pro Wall, portrait
   if (state.ap === 'top') {
-    box(ap, 70, 8, 50, M.white, 0, 0, 0);                      // table stand
-    box(ap, aw, ah, ad, M.white, 0, 8, 0);
-    box(ap, 20, 3, 1, M.led, 0, 8 + ah - 20, ad / 2 + .5);
-    ap.position.set(0, H, D / 2 - 45);
-    label(ap, 'UniFi U7 Pro Wall (on table stand)', aw / 2 + 10, ah * .8, 0);
-    list.unshift('<li><span>top</span>UniFi U7 Pro Wall</li>');
+    addCallout(
+      root, 'TOP', 'U7 Pro Wall (table stand)',
+      OUT_W / 2 + 54, H + 104, 12,
+      62,
+      'ap-top'
+    );
+    manifestRows.unshift({ key: 'ap-top', pos: 'TOP', name: 'UniFi U7 Pro Wall (table stand)', blank: false, yMid: H + 85 });
   } else {
-    box(ap, aw, ah, ad, M.white, 0, 0, ad / 2);
-    box(ap, 20, 3, 1, M.led, 0, ah - 20, ad + .5);
-    ap.position.set(260, 850, wallFront);
-    label(ap, 'UniFi U7 Pro Wall (wall mount)', aw / 2 + 10, ah / 2, ad);
-    list.push('<li><span>wall</span>UniFi U7 Pro Wall</li>');
+    addCallout(
+      root, 'WALL', 'U7 Pro Wall (wall mount)',
+      apWorld[0] + 76, apWorld[1] + 78, zWall + 24,
+      apWorld[0] + 54,
+      'ap-wall'
+    );
+    manifestRows.push({ key: 'ap-wall', pos: 'WALL', name: 'UniFi U7 Pro Wall (wall mount)', blank: false, yMid: apWorld[1] + 75 });
   }
 
+  // IndiHome ONT on wall when toggled
   if (state.ont === 'wall') {
-    const o = new THREE.Group(); root.add(o);
-    const [w, h, d] = DEV.ont.dims;                             // hung vertically
-    box(o, w, d, h, M.white, 0, 0, h / 2);
-    for (let i = 0; i < 4; i++) box(o, 4, 3, 1, M.green, -w / 2 + 20 + i * 10, d - 20, h + .5);
-    o.position.set(-300, 650, wallFront);
-    label(o, 'IndiHome ONT (wall mount)', w / 2 + 10, d / 2, h);
-    list.push('<li><span>wall</span>IndiHome ONT (model TBD)</li>');
+    const [w, h, d] = DEV.ont.dims;
+    const o = new THREE.Group();
+    const ox = -290, oy = Math.min(H - 65, 370);
+    o.position.set(ox, oy, zWall + 0.5);
+    root.add(o);
+    rbox(o, w, d, h, 5.5, M.ontWhite, 0, 0, h / 2);
+    rbox(o, 118, 12.5, 1.6, 2, M.ontStrip, -14, d - 28, h + 0.2, false);
+    const ledCols = [M.ledGreen, M.ledGreen, M.ledOff, M.ledGreen, M.ledGreen, M.ledOff];
+    ledCols.forEach((lm, i) => {
+      box(o, 3.8, 2.2, 1.0, lm, -14 - 44 + i * 17.5, d - 21.5, h + 0.8, false);
+    });
+    // Antennas pointing cleanly upward when wall mounted
+    for (const s of [-1, 1]) {
+      cyl(o, 4.5, 4.5, 10, 12, M.ontWhite, s * (w / 2 - 14), d + 2, h / 2, 0, Math.PI / 2);
+      rbox(o, 10, 88, 4.5, 2, M.ontWhite, s * (w / 2 - 14), d + 4, h / 2);
+    }
+    // Green fiber port at bottom
+    rbox(o, 11, 4, 10, 1.2, M.fiberGreen, -55, -2, h / 2, false);
+    anchors.ontFiber = [ox - 55, oy - 3, zWall + h / 2];
+    anchors.ontLan = [ox + 15, oy - 3, zWall + h / 2];
+    anchors.ontPower = [ox + 58, oy - 3, zWall + h / 2];
+
+    addCallout(
+      root, 'WALL', 'IndiHome ONT (wall mount)',
+      ox + w / 2 + 24, oy + d / 2, zWall + h / 2,
+      ox + w / 2 + 2,
+      'ont-wall'
+    );
+    manifestRows.push({ key: 'ont-wall', pos: 'WALL', name: 'IndiHome ONT (model TBD)', blank: false, yMid: oy + d / 2 });
   }
 
-  $('list').innerHTML = list.join('');
-  $('warn').textContent = warn.join(' ');
-  controls.target.set(0, H / 2 + 60, 0);
+  // ---------- clean 3D cabling (front slim patch cords + neat rear trunk/fiber/power) ----------
+  cableGroup = new THREE.Group();
+  cableGroup.visible = state.cables;
+  root.add(cableGroup);
+
+  // 1. Front 15cm slim Cat6A patch cords: center-aligned Keystones (U1) -> USW Lite 8 PoE (U2)
+  // Using keystones #4,#5 (above PoE+ ports 1-2) and #8,#9,#10,#11 (above ports 5-8) for straight vertical drops
+  if (anchors.patchFront && anchors.swPorts) {
+    const patchMap = [
+      { p: 3, s: 0, mat: M.cableCyan },   // U7 Pro Wall PoE+
+      { p: 4, s: 1, mat: M.cableWhite },  // Spare PoE drop
+      { p: 7, s: 4, mat: M.cableSlate },  // UCG-Ultra LAN uplink
+      { p: 8, s: 5, mat: M.cableTeal },   // Beelink ME Pro NAS 5GbE
+      { p: 9, s: 6, mat: M.cableWhite },  // Desk PC room drop
+      { p: 10, s: 7, mat: M.cableWhite }, // Living room drop
+    ];
+    for (const { p, s, mat } of patchMap) {
+      const a = anchors.patchFront[p];
+      const b = anchors.swPorts[s];
+      const bowZ = Math.max(a[2], b[2]) + 26;
+      const midX = (a[0] + b[0]) * 0.5;
+      const midY = (a[1] + b[1]) * 0.5;
+      addCable(cableGroup, [
+        [a[0], a[1], a[2] + 1],
+        [a[0], a[1], a[2] + 20],
+        [midX, midY, bowZ],
+        [b[0], b[1], b[2] + 22],
+        [b[0], b[1], b[2] + 2],
+      ], 1.7, mat, { start: true, end: true });
+    }
+  }
+
+  // 2. Rear UCG-Ultra LAN -> Patch Panel rear coupler #8
+  if (anchors.ucgLan && anchors.patchBack) {
+    const a = anchors.ucgLan;
+    const b = anchors.patchBack[7];
+    addCable(cableGroup, [
+      [a[0], a[1], a[2] - 1],
+      [a[0], a[1], a[2] - 24],
+      [a[0] + 16, (a[1] + b[1]) * 0.5, -D / 2 + 26],
+      [b[0], b[1], b[2] - 22],
+      [b[0], b[1], b[2] - 1],
+    ], 1.95, M.cableSlate, { start: true, end: true });
+  }
+
+  // 3. Rear Beelink ME Pro 5GbE -> Patch Panel rear coupler #9
+  if (anchors.nasLan && anchors.patchBack) {
+    const a = anchors.nasLan;
+    const b = anchors.patchBack[8];
+    const rearRailX = -OPEN / 2 + 16;
+    addCable(cableGroup, [
+      [a[0], a[1], a[2] - 1],
+      [a[0] - 16, a[1], a[2] - 26],
+      [rearRailX, a[1] + 55, -D / 2 + 24],
+      [rearRailX, b[1] - 35, -D / 2 + 24],
+      [b[0], b[1], b[2] - 24],
+      [b[0], b[1], b[2] - 1],
+    ], 1.95, M.cableTeal, { start: true, end: true });
+  }
+
+  // 4. Rear IndiHome ONT LAN1 -> UCG-Ultra 2.5GbE WAN (amber WAN patch)
+  if (anchors.ontLan && anchors.ucgWan) {
+    const a = anchors.ontLan;
+    const b = anchors.ucgWan;
+    if (state.ont === 'rack') {
+      addCable(cableGroup, [
+        [a[0], a[1], a[2] - 1],
+        [a[0] - 14, a[1], a[2] - 28],
+        [b[0] - 14, (a[1] + b[1]) * 0.5, -D / 2 + 18],
+        [b[0], b[1], b[2] - 22],
+        [b[0], b[1], b[2] - 1],
+      ], 1.95, M.cableAmber, { start: true, end: true });
+    } else {
+      addCable(cableGroup, [
+        [a[0], a[1], a[2]],
+        [a[0], a[1] - 50, zWall + 14],
+        [-130, 265, zWall + 14],
+        [b[0] - 20, b[1] - 20, -D / 2 - 28],
+        [b[0], b[1], b[2] - 20],
+        [b[0], b[1], b[2] - 1],
+      ], 1.95, M.cableAmber, { start: false, end: true });
+    }
+  }
+
+  // 5. Yellow single-mode fiber patch cord: Wall Fiber Rosette -> IndiHome ONT SC/APC port
+  if (anchors.ontFiber) {
+    const a = anchors.ontFiber;
+    const rosPt = [150, 106, zWall + 10];
+    if (state.ont === 'rack') {
+      addCable(cableGroup, [
+        rosPt,
+        [142, 82, zWall + 26],
+        [52, a[1] - 42, -D / 2 - 44],
+        [a[0], a[1], a[2] - 28],
+        [a[0], a[1], a[2] - 1],
+      ], 1.35, M.cableFiber, { start: false, end: true }, M.fiberGreen);
+    } else {
+      addCable(cableGroup, [
+        rosPt,
+        [135, 86, zWall + 18],
+        [-140, 105, zWall + 16],
+        [a[0], a[1] - 45, zWall + 14],
+        [a[0], a[1], a[2]],
+      ], 1.35, M.cableFiber, { start: false, end: false }, M.fiberGreen);
+    }
+  }
+
+  // 6. U7 Pro Wall PoE+ cyan cable -> Patch Panel rear coupler #4
+  if (anchors.apPort && anchors.patchBack) {
+    const a = anchors.apPort;
+    const b = anchors.patchBack[3];
+    if (state.ap === 'top') {
+      addCable(cableGroup, [
+        [a[0], a[1], a[2]],
+        [a[0], a[1] - 10, -D / 2 - 10],
+        [b[0] - 8, H - 10, -D / 2 - 12],
+        [b[0], b[1], b[2] - 26],
+        [b[0], b[1], b[2] - 1],
+      ], 1.85, M.cableCyan, { start: false, end: true });
+    } else {
+      addCable(cableGroup, [
+        [a[0], a[1], a[2]],
+        [a[0] - 50, a[1] - 10, zWall + 12],
+        [60, 200, zWall + 16],
+        [b[0], b[1] - 25, -D / 2 - 20],
+        [b[0], b[1], b[2] - 24],
+        [b[0], b[1], b[2] - 1],
+      ], 1.85, M.cableCyan, { start: false, end: true });
+    }
+  }
+
+  // 7. Room ethernet trunk runs: Patch Panel rear couplers #5, #10, #11 -> Wall brush plate
+  if (anchors.patchBack) {
+    const wallPlatePt = [-145, 165, zWall + 8];
+    for (const idx of [4, 9, 10]) {
+      const b = anchors.patchBack[idx];
+      const spread = (idx - 7) * 3.5;
+      addCable(cableGroup, [
+        [b[0], b[1], b[2] - 1],
+        [b[0], b[1], b[2] - 24],
+        [-115 + spread, b[1] - 48, -D / 2 - 36],
+        [-138 + spread, 250, zWall + 32],
+        [wallPlatePt[0] + spread * 0.5, wallPlatePt[1], wallPlatePt[2]],
+      ], 1.8, M.cableWhite, { start: true, end: false });
+    }
+  }
+
+  // 8. Neat matte-black power cords bundled down the right rear rail toward desk grommet / PDU
+  const powerSources = [anchors.swPower, anchors.ucgPower, anchors.nasPower];
+  if (state.ont === 'rack' && anchors.ontPower) powerSources.push(anchors.ontPower);
+  const railRightX = OPEN / 2 - 14;
+  const gromPt = [8, 2, zWall + 54];
+  powerSources.filter(Boolean).forEach((p, idx) => {
+    addCable(cableGroup, [
+      [p[0], p[1], p[2]],
+      [railRightX, p[1], -D / 2 + 22 + idx * 3],
+      [railRightX, Math.max(48, p[1] * 0.35), -D / 2 + 16],
+      [gromPt[0] + idx * 3, 28, -D / 2 - 32],
+      [gromPt[0] + idx * 3, gromPt[1], gromPt[2]],
+    ], 1.75, M.cablePower, { start: false, end: false });
+  });
+
+  // Update UI Manifest & Warning
+  document.getElementById('badge-u').textContent = `10" \u00B7 ${R.u}U`;
+  document.getElementById('rack-dim').textContent = `${OUT_W}\u00D7${D}\u00D7${Math.round(H)} mm`;
+
+  const listEl = document.getElementById('list');
+  listEl.innerHTML = '';
+  for (const row of manifestRows) {
+    const li = document.createElement('li');
+    if (row.blank) li.className = 'is-blank';
+    li.innerHTML = `<span class="slot-tag">${row.pos}</span><span class="dev-name">${row.name}</span>`;
+    li.addEventListener('mouseenter', () => highlightSlot(row.key, true));
+    li.addEventListener('mouseleave', () => highlightSlot(row.key, false));
+    li.addEventListener('click', () => {
+      if (!row.blank) focusOnY(row.yMid);
+    });
+    listEl.appendChild(li);
+    const entry = slotLabelMap.get(row.key);
+    if (entry) entry.rowEl = li;
+  }
+
+  const warnEl = document.getElementById('warn');
+  if (warns.length) {
+    warnEl.textContent = warns.join(' ');
+    warnEl.classList.add('show');
+  } else {
+    warnEl.textContent = '';
+    warnEl.classList.remove('show');
+  }
+
+  if (state.view === 'hero') setCameraPreset('hero', false);
 }
 
-for (const id of ['rack', 'ont', 'ap']) $(id).addEventListener('change', build);
-build();
+function highlightSlot(key, on) {
+  const entry = slotLabelMap.get(key);
+  if (!entry) return;
+  if (entry.lblEl) entry.lblEl.classList.toggle('hl', on);
+  if (entry.rowEl) entry.rowEl.classList.toggle('hl', on);
+}
 
+// ---------- smooth camera transitions ----------
+const camAnim = {
+  active: false,
+  startPos: new THREE.Vector3(),
+  endPos: new THREE.Vector3(),
+  startTgt: new THREE.Vector3(),
+  endTgt: new THREE.Vector3(),
+  t: 0,
+};
+
+function getPresetPose(name) {
+  const hasWall = state.ap === 'wall' || state.ont === 'wall';
+  const totalH = currentRackH + (state.ap === 'top' ? 160 : 170);
+  const midY = totalH * 0.50;
+  const distScale = Math.max(0.86, totalH / 730) * (hasWall ? 1.12 : 1.0);
+  switch (name) {
+    case 'front':
+      return { pos: [0, midY + 10, 1380 * distScale], tgt: [0, midY - 18, 0] };
+    case 'rear':
+      return { pos: [-630 * distScale, midY + 135, -1160 * distScale], tgt: [-35, midY - 24, -20] };
+    case 'detail':
+      return { pos: [285, currentRackH + 30, 480], tgt: [10, currentRackH - 18, 35] };
+    case 'hero':
+    default:
+      return { pos: [700 * distScale, midY + 185, 1250 * distScale], tgt: [hasWall ? 0 : 22, midY - 26, 0] };
+  }
+}
+
+function animateCameraTo(posArr, tgtArr, smooth = true) {
+  if (!smooth) {
+    camera.position.set(...posArr);
+    controls.target.set(...tgtArr);
+    controls.update();
+    camAnim.active = false;
+    return;
+  }
+  camAnim.startPos.copy(camera.position);
+  camAnim.startTgt.copy(controls.target);
+  camAnim.endPos.set(...posArr);
+  camAnim.endTgt.set(...tgtArr);
+  camAnim.t = 0;
+  camAnim.active = true;
+}
+
+function setCameraPreset(name, smooth = true) {
+  state.view = name;
+  document.querySelectorAll('#cam-bar button[data-view]').forEach(b => {
+    b.classList.toggle('active', b.dataset.view === name);
+  });
+  const { pos, tgt } = getPresetPose(name);
+  animateCameraTo(pos, tgt, smooth);
+}
+
+function focusOnY(y) {
+  animateCameraTo([290, y + 65, 510], [0, y, 25], true);
+}
+
+// Cancel camera transition if user manually drags
+controls.addEventListener('start', () => {
+  camAnim.active = false;
+  if (state.spin) {
+    state.spin = false;
+    document.getElementById('tog-spin').classList.remove('active');
+  }
+});
+
+// ---------- theme switching ----------
+function applyTheme() {
+  const dark = state.theme === 'dark';
+  document.documentElement.dataset.theme = state.theme;
+  const bgCol = dark ? 0x0c1017 : 0xe7ecf3;
+  scene.background.setHex(bgCol);
+  scene.fog.color.setHex(bgCol);
+  scene.fog.density = dark ? 0.00028 : 0.00018;
+  scene.environmentIntensity = dark ? 0.72 : 0.92;
+
+  M.desk.map = dark ? woodDarkTex : woodLightTex;
+  M.desk.roughness = dark ? 0.52 : 0.62;
+  M.desk.needsUpdate = true;
+
+  M.wall.map = dark ? wallDarkTex : wallLightTex;
+  M.wall.needsUpdate = true;
+
+  M.leaderLine.color.setHex(dark ? 0x38bdf8 : 0x0284c7);
+  M.leaderLine.opacity = dark ? 0.42 : 0.55;
+
+  M.deskEdgeGlow.emissiveIntensity = dark ? 1.25 : 0.12;
+  deskGlowLight.intensity = dark ? 11000 : 1000;
+
+  hemi.color.setHex(dark ? 0xdce8ff : 0xffffff);
+  hemi.groundColor.setHex(dark ? 0x2c221b : 0xb8a898);
+  hemi.intensity = dark ? 0.58 : 0.92;
+  keyLight.intensity = dark ? 1.65 : 1.95;
+  rimLight.intensity = dark ? 1.0 : 0.55;
+  renderer.toneMappingExposure = dark ? 1.04 : 1.0;
+  if (bloomPass) bloomPass.strength = dark ? 0.22 : 0.12;
+
+  const btn = document.getElementById('tog-theme');
+  btn.classList.toggle('active', !dark);
+  btn.innerHTML = `<span class="tog-dot"></span>${dark ? 'Light' : 'Dark'}`;
+}
+
+// ---------- UI wiring ----------
+document.querySelectorAll('.seg').forEach(seg => {
+  const key = seg.dataset.key;
+  seg.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state[key] = btn.dataset.val;
+      seg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      build();
+    });
+  });
+});
+
+document.getElementById('tog-cables').addEventListener('click', e => {
+  state.cables = !state.cables;
+  e.currentTarget.classList.toggle('active', state.cables);
+  if (cableGroup) cableGroup.visible = state.cables;
+});
+
+document.getElementById('tog-labels').addEventListener('click', e => {
+  state.labels = !state.labels;
+  e.currentTarget.classList.toggle('active', state.labels);
+  labelRenderer.domElement.classList.toggle('labels-hidden', !state.labels);
+});
+
+document.getElementById('tog-theme').addEventListener('click', () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  applyTheme();
+});
+
+document.querySelectorAll('#cam-bar button[data-view]').forEach(btn => {
+  btn.addEventListener('click', () => setCameraPreset(btn.dataset.view, true));
+});
+
+document.getElementById('tog-spin').addEventListener('click', e => {
+  state.spin = !state.spin;
+  e.currentTarget.classList.toggle('active', state.spin);
+  controls.autoRotate = state.spin;
+  controls.autoRotateSpeed = 1.2;
+});
+
+// Auto-collapse HUD on very small screens so 3D rack stays hero
+if (window.innerWidth < 560) document.getElementById('ui').removeAttribute('open');
+
+// ---------- resize & render loop ----------
 function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h); labels.setSize(w, h);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  labelRenderer.setSize(w, h);
+  if (composer) composer.setSize(w, h);
+  if (bloomPass) bloomPass.resolution.set(w, h);
 }
-addEventListener('resize', resize); resize();
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); });
+window.addEventListener('resize', resize);
+
+build();
+applyTheme();
+setCameraPreset('hero', false);
+resize();
+
+let lastLcmUpdate = 0;
+const clock = new THREE.Clock();
+
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  // Smooth cubic ease-out camera transition
+  if (camAnim.active) {
+    camAnim.t = Math.min(1, camAnim.t + dt * 2.2);
+    const e = 1 - Math.pow(1 - camAnim.t, 3);
+    camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, e);
+    controls.target.lerpVectors(camAnim.startTgt, camAnim.endTgt, e);
+    if (camAnim.t >= 1) camAnim.active = false;
+  }
+
+  // Subtle live network activity LED flicker
+  for (const item of activeBlinkingLEDs) {
+    const pulse = Math.sin(elapsed * 9.5 + item.phase) * Math.sin(elapsed * 3.7 + item.phase * 1.3);
+    item.mat.emissiveIntensity = pulse > 0.25 ? item.base * 1.45 : item.base * 0.72;
+  }
+
+  // Update UCG-Ultra 0.96" OLED LCM telemetry ~4 fps
+  if (elapsed - lastLcmUpdate > 0.25) {
+    renderLCM(elapsed);
+    lastLcmUpdate = elapsed;
+  }
+
+  controls.autoRotate = state.spin;
+  controls.update();
+
+  // Keep callouts extending outward from the rack when orbiting behind it
+  const rearFacing = camera.position.z < -60;
+  for (const obj of calloutObjects) {
+    obj.center.x = rearFacing ? 1 : 0;
+  }
+
+  if (composer) {
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
+  labelRenderer.render(scene, camera);
+});
 </script>
 </body>
 </html>
