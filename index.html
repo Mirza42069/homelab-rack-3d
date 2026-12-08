@@ -6,236 +6,381 @@
 <title>Homelab Rack 3D — 10" DeskPi RackMate</title>
 <style>
   :root {
+    color-scheme: dark;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
     --bg: #0c1017;
-    --panel: rgba(17, 22, 31, 0.78);
-    --panel-border: rgba(255, 255, 255, 0.09);
-    --panel-hover: rgba(255, 255, 255, 0.06);
-    --fg: #edf2f7;
-    --muted: #8b97ab;
-    --faint: #556072;
+    --panel: rgba(13, 18, 27, 0.74);
+    --panel-top: rgba(255, 255, 255, 0.045);
+    --hair: rgba(255, 255, 255, 0.075);
+    --hair-up: rgba(255, 255, 255, 0.14);
+    --hover: rgba(255, 255, 255, 0.055);
+    --fg: #e9eff7;
+    --fg-dim: #b2bdcd;
+    --muted: #7f8b9d;
+    --faint: #525d6e;
     --accent: #38bdf8;
-    --accent-bg: rgba(56, 189, 248, 0.16);
-    --accent-border: rgba(56, 189, 248, 0.45);
-    --warn: #fb923c;
-    --warn-bg: rgba(251, 146, 60, 0.12);
-    --pill-bg: rgba(255, 255, 255, 0.04);
-    --shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-    --lbl-bg: rgba(15, 20, 29, 0.84);
-    --lbl-border: rgba(255, 255, 255, 0.12);
+    --accent-bg: rgba(56, 189, 248, 0.14);
+    --accent-bd: rgba(56, 189, 248, 0.42);
+    --accent-soft: rgba(56, 189, 248, 0.07);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.1);
+    --warn-bd: rgba(251, 191, 36, 0.3);
+    --chip: rgba(255, 255, 255, 0.045);
+    --shadow: 0 20px 56px -16px rgba(0, 0, 0, 0.8), 0 2px 10px rgba(0, 0, 0, 0.35);
+    --lbl-bg: rgba(11, 15, 22, 0.82);
+    --lbl-bd: rgba(255, 255, 255, 0.14);
+
+    --c-wan: #f59e0b;
+    --c-fiber: #facc15;
+    --c-poe: #0ea5e9;
+    --c-nas: #14b8a6;
+    --c-uplink: #64748b;
+    --c-trunk: #e2e8f0;
+    --c-power: #1b1f27;
   }
   [data-theme="light"] {
+    color-scheme: light;
     --bg: #e7ecf3;
-    --panel: rgba(255, 255, 255, 0.82);
-    --panel-border: rgba(15, 23, 42, 0.1);
-    --panel-hover: rgba(15, 23, 42, 0.05);
-    --fg: #111827;
-    --muted: #5a6578;
-    --faint: #8c96a8;
+    --panel: rgba(255, 255, 255, 0.8);
+    --panel-top: rgba(255, 255, 255, 0.6);
+    --hair: rgba(15, 23, 42, 0.1);
+    --hair-up: rgba(15, 23, 42, 0.18);
+    --hover: rgba(15, 23, 42, 0.05);
+    --fg: #0f172a;
+    --fg-dim: #41506a;
+    --muted: #5d6879;
+    --faint: #8d97a8;
     --accent: #0284c7;
     --accent-bg: rgba(2, 132, 199, 0.12);
-    --accent-border: rgba(2, 132, 199, 0.4);
-    --warn: #c2410c;
-    --warn-bg: rgba(194, 65, 12, 0.1);
-    --pill-bg: rgba(15, 23, 42, 0.05);
-    --shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
-    --lbl-bg: rgba(255, 255, 255, 0.88);
-    --lbl-border: rgba(15, 23, 42, 0.12);
+    --accent-bd: rgba(2, 132, 199, 0.38);
+    --accent-soft: rgba(2, 132, 199, 0.06);
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.09);
+    --warn-bd: rgba(180, 83, 9, 0.26);
+    --chip: rgba(15, 23, 42, 0.045);
+    --shadow: 0 18px 44px -14px rgba(15, 23, 42, 0.26), 0 2px 8px rgba(15, 23, 42, 0.08);
+    --lbl-bg: rgba(255, 255, 255, 0.9);
+    --lbl-bd: rgba(15, 23, 42, 0.14);
+    --c-power: #334155;
   }
+
   * { box-sizing: border-box; }
   html, body {
     margin: 0; height: 100%; overflow: hidden;
     background: var(--bg); color: var(--fg);
-    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    font: 13px/1.45 var(--sans);
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     user-select: none;
   }
   canvas { display: block; outline: none; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-  /* Floating Configurator HUD */
-  #ui {
-    position: fixed; top: 14px; left: 14px; z-index: 10;
-    width: min(278px, calc(100vw - 28px));
-    max-height: calc(100vh - 80px);
-    overflow-y: auto;
-    background: var(--panel);
-    border: 1px solid var(--panel-border);
-    border-radius: 14px;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: var(--shadow);
-    padding: 0;
+  :where(button, summary):focus-visible,
+  .row-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 7px;
   }
-  #ui::-webkit-scrollbar { width: 5px; }
-  #ui::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 99px; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.01ms !important; }
+  }
+
+  /* ───────── Configurator panel ───────── */
+  #ui {
+    position: fixed; top: 16px; left: 16px; z-index: 10;
+    width: min(312px, calc(100vw - 32px));
+    max-height: calc(100dvh - 92px);
+    overflow-y: auto; overscroll-behavior: contain;
+    background: var(--panel);
+    border: 1px solid var(--hair);
+    border-radius: 16px;
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    box-shadow: var(--shadow);
+    scrollbar-width: thin;
+    scrollbar-color: var(--hair-up) transparent;
+  }
+  #ui::-webkit-scrollbar { width: 6px; }
+  #ui::-webkit-scrollbar-thumb { background: var(--hair-up); border-radius: 99px; }
+  #ui::-webkit-scrollbar-track { background: transparent; }
 
   #ui summary {
     list-style: none; cursor: pointer;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 13px 15px;
-    font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em;
+    position: sticky; top: 0; z-index: 2;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 13px 14px;
+    background: linear-gradient(var(--panel-top), transparent) var(--panel);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 16px 16px 0 0;
   }
   #ui summary::-webkit-details-marker { display: none; }
-  .brand { display: flex; align-items: center; gap: 9px; }
-  .brand-dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
+  #ui[open] summary { border-bottom: 1px solid var(--hair); }
+
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    flex: 0 0 auto; width: 22px; height: 22px; border-radius: 7px;
+    background: var(--accent-bg); border: 1px solid var(--accent-bd);
+    display: grid; place-items: center;
+  }
+  .brand-mark i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 9px var(--accent);
+  }
+  .brand-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .brand-text strong {
+    font: 600 13.5px/1.2 var(--sans); letter-spacing: -0.012em;
   }
   .brand-sub {
-    font-size: 11px; font-weight: 500; color: var(--muted);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: 500 10px/1.2 var(--mono); letter-spacing: 0.04em;
+    color: var(--muted); text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
   }
-  .chev {
-    width: 16px; height: 16px; color: var(--muted);
-    transition: transform 0.2s ease;
-  }
+  .chev { width: 15px; height: 15px; color: var(--muted); transition: transform 0.22s ease; flex: 0 0 auto; }
   #ui[open] .chev { transform: rotate(180deg); }
 
-  .hud-body {
-    padding: 0 15px 14px;
-    border-top: 1px solid var(--panel-border);
+  .hud-body { padding: 2px 14px 14px; }
+
+  .grp { padding-top: 13px; }
+  .grp + .grp { margin-top: 3px; }
+  .grp-h {
+    display: flex; align-items: center; gap: 9px;
+    margin: 0 0 9px; font: 600 9.5px/1 var(--sans);
+    text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
   }
-  .ctrl-group { margin-top: 11px; }
-  .ctrl-label {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 10.5px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.06em; color: var(--muted); margin-bottom: 5px;
+  .grp-h i { flex: 1; height: 1px; background: var(--hair); }
+
+  .field + .field { margin-top: 10px; }
+  .f-lbl {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    margin-bottom: 5px;
   }
+  .f-lbl span:first-child { font: 500 11.5px/1.3 var(--sans); color: var(--fg-dim); }
+  .f-note {
+    font: 500 9.5px/1.3 var(--mono); color: var(--faint);
+    letter-spacing: 0.02em; white-space: nowrap;
+  }
+
   .seg {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
-    background: var(--pill-bg); padding: 3px; border-radius: 9px;
-    border: 1px solid var(--panel-border);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+    background: var(--chip); padding: 3px; border-radius: 10px;
+    border: 1px solid var(--hair);
   }
   .seg button {
     appearance: none; border: 1px solid transparent; background: transparent;
-    color: var(--muted); font: 500 11.5px/1.2 inherit;
-    padding: 6px 8px; border-radius: 6.5px; cursor: pointer;
-    transition: all 0.16s ease; text-align: center;
+    color: var(--muted); cursor: pointer; font-family: inherit;
+    padding: 6px 7px 7px; border-radius: 7px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
   }
-  .seg button:hover { color: var(--fg); background: var(--panel-hover); }
+  .seg button b { font: 600 11.5px/1.25 var(--sans); letter-spacing: -0.005em; }
+  .seg button em {
+    font: 500 9px/1.2 var(--mono); font-style: normal;
+    letter-spacing: 0.03em; color: var(--faint); font-variant-numeric: tabular-nums;
+  }
+  .seg button:hover { color: var(--fg); background: var(--hover); }
   .seg button.active {
-    color: var(--fg); background: var(--accent-bg);
-    border-color: var(--accent-border); font-weight: 600;
+    color: var(--fg); background: var(--accent-bg); border-color: var(--accent-bd);
   }
+  .seg button.active em { color: var(--accent); }
 
-  .toggles {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
-    margin-top: 12px;
-  }
+  .toggles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .tog {
-    appearance: none; border: 1px solid var(--panel-border);
-    background: var(--pill-bg); color: var(--muted);
-    font: 500 11px/1 inherit; padding: 7px 6px; border-radius: 8px;
+    appearance: none; border: 1px solid var(--hair);
+    background: var(--chip); color: var(--muted);
+    font: 500 11px/1 var(--sans); padding: 8px 6px; border-radius: 9px;
     cursor: pointer; transition: all 0.16s ease;
-    display: flex; align-items: center; justify-content: center; gap: 5px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
   }
-  .tog:hover { color: var(--fg); background: var(--panel-hover); }
-  .tog.active { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
-  .tog-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.65; }
-  .tog.active .tog-dot { opacity: 1; }
+  .tog:hover { color: var(--fg); background: var(--hover); }
+  .tog[aria-pressed="true"], .tog.active {
+    color: var(--accent); background: var(--accent-bg); border-color: var(--accent-bd);
+  }
+  .tog i {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: currentColor; opacity: 0.4; transition: opacity 0.16s ease, box-shadow 0.16s ease;
+  }
+  .tog[aria-pressed="true"] i, .tog.active i { opacity: 1; box-shadow: 0 0 7px currentColor; }
 
-  .manifest-head {
-    margin-top: 13px; padding-top: 11px;
-    border-top: 1px solid var(--panel-border);
-    display: flex; justify-content: space-between; align-items: baseline;
+  /* Cable colour legend */
+  .legend {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px;
+    margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--hair);
   }
-  .manifest-title {
-    font-size: 10.5px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.06em; color: var(--muted);
+  .legend[hidden] { display: none; }
+  .legend span {
+    display: flex; align-items: center; gap: 6px;
+    font: 500 10px/1.5 var(--sans); color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .manifest-dim {
-    font-size: 10.5px; color: var(--faint);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  .legend i {
+    flex: 0 0 auto; width: 9px; height: 3px; border-radius: 2px;
+    background: var(--c); box-shadow: 0 0 0 1px var(--hair) inset, 0 0 0 1px var(--hair);
   }
+
+  /* Capacity meter */
+  .cap { margin-bottom: 4px; }
+  .cap-bar { display: flex; gap: 2px; height: 7px; }
+  .cap-bar i {
+    flex: 1; border-radius: 2px; background: var(--accent);
+    opacity: 0.82; transition: opacity 0.2s ease;
+  }
+  .cap-bar i.blank { background: var(--chip); box-shadow: inset 0 0 0 1px var(--hair); opacity: 1; }
+  .cap-txt {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    margin-top: 6px;
+    font: 500 10px/1.3 var(--mono); color: var(--faint);
+    letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
+  }
+  .cap-txt b { color: var(--fg-dim); font-weight: 600; }
+
+  /* Rack elevation / inspector */
   #list {
-    margin: 5px 0 0; padding: 0; list-style: none;
-    display: flex; flex-direction: column; gap: 1px;
+    list-style: none; margin: 10px 0 0; padding: 0 0 0 1px;
+    position: relative;
   }
-  #list li {
-    display: flex; align-items: center; gap: 7px;
-    padding: 3px 6px; border-radius: 6px;
-    font-size: 11px; color: var(--fg);
-    cursor: pointer; transition: background 0.14s ease;
+  #list::before {
+    content: ''; position: absolute; left: 0; top: 2px; bottom: 2px;
+    width: 1px; background: var(--hair);
   }
-  #list li:hover, #list li.hl { background: var(--accent-bg); }
-  #list li.is-blank { color: var(--faint); }
-  #list li .slot-tag {
-    flex: 0 0 42px;
-    font-size: 10.5px; font-weight: 600;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: var(--accent);
+  .row { --u: 1; position: relative; }
+  .row-btn {
+    appearance: none; width: 100%; background: transparent; border: 0;
+    border-left: 2px solid transparent; color: inherit;
+    font-family: inherit; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 9px;
+    min-height: calc(var(--u) * 19px + 11px);
+    padding: 5px 8px; border-radius: 0 8px 8px 0;
+    transition: background 0.14s ease, border-color 0.14s ease;
   }
-  #list li.is-blank .slot-tag { color: var(--faint); }
-  #list li .dev-name {
+  .row-btn:hover, .row.hl .row-btn { background: var(--accent-soft); border-left-color: var(--accent-bd); }
+  .row.sel .row-btn { background: var(--accent-bg); border-left-color: var(--accent); }
+  .u-tag {
+    flex: 0 0 44px;
+    font: 600 10px/1.3 var(--mono); letter-spacing: 0.01em;
+    color: var(--accent); font-variant-numeric: tabular-nums;
+  }
+  .row-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .row-name {
+    font: 500 11.5px/1.3 var(--sans); color: var(--fg);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .row-dim {
+    font: 500 9.5px/1.2 var(--mono); color: var(--faint);
+    letter-spacing: 0.015em; font-variant-numeric: tabular-nums;
+  }
+  .row.is-blank .u-tag, .row.is-blank .row-name { color: var(--faint); font-weight: 500; }
+  .row.is-ext .row-btn, .row.is-wall .row-btn { border-left-style: dashed; border-left-color: var(--hair-up); }
+  .row.is-ext.sel .row-btn, .row.is-wall.sel .row-btn { border-left-color: var(--accent); }
+  .row-sep {
+    margin: 9px 0 3px; padding-left: 10px;
+    font: 600 9px/1.4 var(--sans); text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--faint);
   }
 
   #warn {
-    display: none; margin: 10px 0 0; padding: 8px 10px;
-    border-radius: 8px; font-size: 11.5px; line-height: 1.4;
+    display: none; margin: 11px 0 0; padding: 8px 10px;
+    border-radius: 9px; font: 500 11px/1.45 var(--sans);
     color: var(--warn); background: var(--warn-bg);
-    border: 1px solid rgba(251, 146, 60, 0.25);
+    border: 1px solid var(--warn-bd);
   }
   #warn.show { display: block; }
 
-  /* Bottom Camera Bar */
+  /* ───────── Camera toolbar ───────── */
   #cam-bar {
-    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-    z-index: 10; display: flex; align-items: center; gap: 4px;
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 10; display: flex; align-items: center; gap: 3px;
     padding: 4px; border-radius: 999px;
-    background: var(--panel); border: 1px solid var(--panel-border);
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    background: var(--panel); border: 1px solid var(--hair);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
     box-shadow: var(--shadow);
+    max-width: calc(100vw - 32px);
   }
   #cam-bar button {
     appearance: none; border: 1px solid transparent; background: transparent;
-    color: var(--muted); font: 500 11.5px/1 inherit;
-    padding: 7px 12px; border-radius: 999px; cursor: pointer;
+    color: var(--muted); font: 500 11.5px/1 var(--sans);
+    padding: 8px 13px; border-radius: 999px; cursor: pointer;
     transition: all 0.16s ease; white-space: nowrap;
+    display: flex; align-items: center; gap: 7px;
   }
-  #cam-bar button:hover { color: var(--fg); background: var(--panel-hover); }
-  #cam-bar button.active {
-    color: var(--fg); background: var(--accent-bg); border-color: var(--accent-border);
+  #cam-bar button:hover { color: var(--fg); background: var(--hover); }
+  #cam-bar button.active, #cam-bar button[aria-pressed="true"] {
+    color: var(--fg); background: var(--accent-bg); border-color: var(--accent-bd);
   }
-  #cam-bar .sep { width: 1px; height: 16px; background: var(--panel-border); margin: 0 2px; }
+  #cam-bar kbd {
+    font: 600 9px/1 var(--mono); color: var(--faint);
+    border: 1px solid var(--hair); border-radius: 4px;
+    padding: 3px 4px 2px; min-width: 15px; text-align: center;
+  }
+  #cam-bar button.active kbd, #cam-bar button[aria-pressed="true"] kbd {
+    color: var(--accent); border-color: var(--accent-bd);
+  }
+  #cam-bar .sep { width: 1px; height: 18px; background: var(--hair); margin: 0 3px; flex: 0 0 auto; }
 
   #hint {
-    position: fixed; bottom: 18px; right: 16px; z-index: 5;
-    font-size: 11px; color: var(--faint); pointer-events: none;
+    position: fixed; bottom: 22px; right: 18px; z-index: 5;
+    font: 500 10.5px/1.5 var(--sans); color: var(--faint);
+    pointer-events: none; text-align: right; max-width: 220px;
   }
-  @media (max-width: 960px) {
-    #hint { display: none; }
+  #hint b { color: var(--muted); font-weight: 600; }
+
+  /* ───────── Responsive ───────── */
+  @media (max-width: 1100px) { #hint { display: none; } }
+  @media (max-width: 820px) {
+    #ui {
+      top: 10px; left: 10px; right: 10px; width: auto;
+      max-height: calc(100dvh - 118px);
+    }
+    #ui:not([open]) { right: auto; width: fit-content; }
+    #ui:not([open]) summary { border-radius: 16px; }
+    #cam-bar { bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+    #cam-bar::-webkit-scrollbar { display: none; }
+    #cam-bar kbd { display: none; }
+    #cam-bar button { padding: 8px 12px; }
+    .legend { grid-template-columns: repeat(3, 1fr); }
   }
-  @media (max-width: 720px) {
-    #cam-bar { bottom: 12px; max-width: calc(100vw - 24px); overflow-x: auto; }
+  @media (max-width: 420px) {
+    .legend { grid-template-columns: 1fr 1fr; }
+    #cam-bar button { padding: 8px 10px; font-size: 11px; }
   }
 
-  /* Crisp Callout Labels */
+  /* ───────── 3D callout badges ───────── */
   .lbl {
-    display: inline-flex; align-items: center; gap: 6px;
-    font: 500 11px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: inline-flex; align-items: center; gap: 7px;
+    font: 500 11px/1.2 var(--sans);
     background: var(--lbl-bg); color: var(--fg);
-    border: 1px solid var(--lbl-border);
-    padding: 4px 8px 4px 6px; border-radius: 6px;
+    border: 1px solid var(--lbl-bd);
+    padding: 4px 9px 4px 6px; border-radius: 7px;
     white-space: nowrap; pointer-events: none;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
-    transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.24);
+    transition: opacity 0.2s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   }
   .lbl .u {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px; font-weight: 700; color: var(--accent);
-    padding: 1px 4px; border-radius: 4px; background: var(--accent-bg);
+    font: 700 9.5px/1.3 var(--mono); letter-spacing: 0.02em;
+    color: var(--accent); background: var(--accent-bg);
+    padding: 2px 5px; border-radius: 4px;
+    font-variant-numeric: tabular-nums;
   }
-  .lbl.head {
-    font-weight: 600; border-color: var(--accent-border);
-  }
-  .lbl.hl {
+  .lbl.head { font-weight: 600; border-color: var(--accent-bd); }
+  .lbl.hl, .lbl.sel {
     border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent), 0 6px 18px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 0 0 1px var(--accent-bd), 0 8px 22px rgba(0, 0, 0, 0.3);
     transform: translateX(3px);
   }
   .labels-hidden .lbl { opacity: 0 !important; }
+  /* Short viewports: 1U rows project close together, so condense the badges */
+  @media (max-height: 780px) {
+    .lbl { font-size: 10px; padding: 3px 7px 3px 5px; gap: 5px; }
+    .lbl .u { font-size: 9px; padding: 1px 4px; }
+  }
+  @media (max-height: 600px) {
+    .lbl { font-size: 9.5px; padding: 2px 6px 2px 4px; }
+  }
 </style>
 <script type="importmap">
 { "imports": {
@@ -247,63 +392,91 @@
 <body>
 
 <details id="ui" open>
-  <summary>
-    <div class="brand">
-      <span class="brand-dot"></span>
-      <span>Homelab Rack</span>
-      <span class="brand-sub" id="badge-u">10&quot; &middot; 12U</span>
-    </div>
-    <svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <summary title="Collapse / expand panel (H)">
+    <span class="brand">
+      <span class="brand-mark"><i></i></span>
+      <span class="brand-text">
+        <strong>Homelab Rack</strong>
+        <span class="brand-sub" id="badge-u">10&quot; &middot; 12U</span>
+      </span>
+    </span>
+    <svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M5 8l5 5 5-5"/>
     </svg>
   </summary>
   <div class="hud-body">
-    <div class="ctrl-group">
-      <div class="ctrl-label"><span>Rack Frame</span><span>DeskPi RackMate</span></div>
-      <div class="seg" data-key="rack">
-        <button type="button" data-val="T2" class="active">T2 &middot; 12U</button>
-        <button type="button" data-val="T1">T1 &middot; 8U</button>
-      </div>
-    </div>
-    <div class="ctrl-group">
-      <div class="ctrl-label"><span>IndiHome ONT</span><span>Model TBD</span></div>
-      <div class="seg" data-key="ont">
-        <button type="button" data-val="rack" class="active">In Rack (2U)</button>
-        <button type="button" data-val="wall">On Wall</button>
-      </div>
-    </div>
-    <div class="ctrl-group">
-      <div class="ctrl-label"><span>UniFi U7 Pro Wall</span><span>Wi-Fi 7</span></div>
-      <div class="seg" data-key="ap">
-        <button type="button" data-val="top" class="active">Rack Top</button>
-        <button type="button" data-val="wall">On Wall</button>
-      </div>
-    </div>
 
-    <div class="toggles">
-      <button type="button" class="tog active" id="tog-cables"><span class="tog-dot"></span>Cables</button>
-      <button type="button" class="tog active" id="tog-labels"><span class="tog-dot"></span>Labels</button>
-      <button type="button" class="tog" id="tog-theme"><span class="tog-dot"></span>Light</button>
-    </div>
+    <section class="grp">
+      <h2 class="grp-h"><span>Configuration</span><i></i></h2>
 
-    <div class="manifest-head">
-      <span class="manifest-title">Rack Layout</span>
-      <span class="manifest-dim" id="rack-dim">281&times;260&times;573 mm</span>
-    </div>
-    <ol id="list"></ol>
-    <p id="warn"></p>
+      <div class="field">
+        <div class="f-lbl"><span>Rack frame</span><span class="f-note">DeskPi RackMate</span></div>
+        <div class="seg" data-key="rack" role="group" aria-label="Rack frame">
+          <button type="button" data-val="T2" class="active" aria-pressed="true"><b>T2</b><em>12U &middot; 260&thinsp;mm</em></button>
+          <button type="button" data-val="T1" aria-pressed="false"><b>T1</b><em>8U &middot; 200&thinsp;mm</em></button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="f-lbl"><span>IndiHome ONT</span><span class="f-note">model TBD</span></div>
+        <div class="seg" data-key="ont" role="group" aria-label="IndiHome ONT placement">
+          <button type="button" data-val="rack" class="active" aria-pressed="true"><b>In rack</b><em>2U shelf</em></button>
+          <button type="button" data-val="wall" aria-pressed="false"><b>On wall</b><em>frees 2U</em></button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="f-lbl"><span>UniFi U7 Pro Wall</span><span class="f-note">Wi&#8209;Fi 7</span></div>
+        <div class="seg" data-key="ap" role="group" aria-label="Access point placement">
+          <button type="button" data-val="top" class="active" aria-pressed="true"><b>Rack top</b><em>table stand</em></button>
+          <button type="button" data-val="wall" aria-pressed="false"><b>On wall</b><em>flush mount</em></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h2 class="grp-h"><span>Scene</span><i></i></h2>
+      <div class="toggles">
+        <button type="button" class="tog" id="tog-cables" aria-pressed="true" title="Toggle cabling (C)"><i></i>Cables</button>
+        <button type="button" class="tog" id="tog-labels" aria-pressed="true" title="Toggle callouts (L)"><i></i>Labels</button>
+        <button type="button" class="tog" id="tog-theme" title="Toggle theme (T)"><i></i><span id="theme-txt">Light</span></button>
+      </div>
+      <div class="legend" id="legend">
+        <span style="--c:var(--c-wan)"><i></i>WAN &middot; ONT&rarr;UCG</span>
+        <span style="--c:var(--c-fiber)"><i></i>Fiber &middot; rosette</span>
+        <span style="--c:var(--c-poe)"><i></i>PoE+ &middot; U7 Pro</span>
+        <span style="--c:var(--c-nas)"><i></i>5GbE &middot; ME Pro</span>
+        <span style="--c:var(--c-uplink)"><i></i>LAN uplink</span>
+        <span style="--c:var(--c-trunk)"><i></i>Room trunks</span>
+        <span style="--c:var(--c-power)"><i></i>Power &middot; grommet</span>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h2 class="grp-h"><span>Rack elevation</span><i></i></h2>
+      <div class="cap">
+        <div class="cap-bar" id="u-meter" aria-hidden="true"></div>
+        <div class="cap-txt">
+          <span id="u-count"><b>9</b> of 12U populated</span>
+          <span id="rack-dim">281&times;260&times;573&thinsp;mm</span>
+        </div>
+      </div>
+      <ol id="list"></ol>
+      <p id="warn" role="status"></p>
+    </section>
+
   </div>
 </details>
 
 <div id="cam-bar" role="toolbar" aria-label="Camera views">
-  <button type="button" data-view="hero" class="active">Hero</button>
-  <button type="button" data-view="front">Front</button>
-  <button type="button" data-view="rear">Rear</button>
-  <button type="button" data-view="detail">Patch &amp; AP</button>
+  <button type="button" data-view="hero" class="active">Hero<kbd>1</kbd></button>
+  <button type="button" data-view="front">Front<kbd>2</kbd></button>
+  <button type="button" data-view="rear">Rear<kbd>3</kbd></button>
+  <button type="button" data-view="detail">Patch &amp; AP<kbd>4</kbd></button>
   <span class="sep"></span>
-  <button type="button" id="tog-spin">Orbit</button>
+  <button type="button" id="tog-spin" aria-pressed="false">Orbit<kbd>O</kbd></button>
 </div>
-<div id="hint">Drag to orbit &middot; Scroll to zoom &middot; Right-drag to pan</div>
+<div id="hint">Drag to orbit &middot; scroll to zoom &middot; right&#8209;drag to pan<br><b>1&ndash;4</b> views &middot; <b>C</b> cables &middot; <b>L</b> labels &middot; <b>T</b> theme</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -534,16 +707,18 @@ const patchFaceTex = makeCanvas(1024, 180, (ctx, w, h) => {
 });
 
 // USW Lite 8 PoE front label strip texture
+// Front graphic plane is inset 4 mm per side, so silkscreen maps onto 155.7 mm, not 163.7 mm
+const SW_FACE_W = 163.7 - 8;
 const swFrontTex = makeCanvas(1024, 196, (ctx, w, h) => {
   ctx.fillStyle = '#dfe2df';
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = '#5c6675';
   ctx.font = '700 17px ui-monospace, monospace';
   ctx.textAlign = 'center';
-  // Switch width = 163.7 mm; 8 ports from x=-48 to x=+67.5 (pitch 16.5)
+  // 8 ports from x=-48 to x=+67.5 (pitch 16.5), measured from the chassis centre line
   for (let i = 0; i < 8; i++) {
     const xMm = -48 + i * 16.5;
-    const cx = ((xMm + 163.7 / 2) / 163.7) * w;
+    const cx = ((xMm + SW_FACE_W / 2) / SW_FACE_W) * w;
     ctx.fillText(String(i + 1), cx, 42);
     if (i < 4) {
       ctx.fillStyle = '#d97706';
@@ -554,8 +729,8 @@ const swFrontTex = makeCanvas(1024, 196, (ctx, w, h) => {
     }
   }
   // Subtle PoE+ bracket bar under ports 1-4
-  const x1 = ((-48 + 163.7 / 2) / 163.7) * w - 28;
-  const x4 = ((-48 + 3 * 16.5 + 163.7 / 2) / 163.7) * w + 28;
+  const x1 = ((-48 + SW_FACE_W / 2) / SW_FACE_W) * w - 28;
+  const x4 = ((-48 + 3 * 16.5 + SW_FACE_W / 2) / SW_FACE_W) * w + 28;
   ctx.fillStyle = 'rgba(217, 119, 6, 0.45)';
   ctx.fillRect(x1, 166, x4 - x1, 4);
   ctx.fillStyle = '#6b7280';
@@ -653,7 +828,13 @@ const u7FaceTex = makeCanvas(512, 740, (ctx, w, h) => {
   ctx.stroke();
 });
 
-// Rack rail U-number laser etching
+// Rack rail U-number laser etching (cached - only two rack sizes exist)
+const railMatCache = {};
+function railMat(uCount) {
+  return railMatCache[uCount] || (railMatCache[uCount] = new THREE.MeshStandardMaterial({
+    map: makeRailTex(uCount), metalness: 0.65, roughness: 0.42,
+  }));
+}
 function makeRailTex(uCount) {
   return makeCanvas(128, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#15181e';
@@ -812,7 +993,17 @@ const M = {
 };
 
 // ---------- renderer, studio environment & postprocessing ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  document.body.innerHTML =
+    '<div style="position:fixed;inset:0;display:grid;place-content:center;gap:8px;' +
+    'text-align:center;padding:24px;font:500 14px/1.6 system-ui,sans-serif">' +
+    '<strong style="font-size:16px">WebGL unavailable</strong>' +
+    '<span style="opacity:.65">This rack configurator needs a WebGL2-capable browser.</span></div>';
+  throw err;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -835,8 +1026,10 @@ scene.fog = new THREE.FogExp2(0x0c1017, 0.00028);
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
 scene.environment = envRT.texture;
-scene.environmentIntensity = 0.72;
 pmrem.dispose();
+
+// Scene.environmentIntensity only exists from three r163; on r160 drive the materials directly.
+const envMats = Object.values(M).filter(m => 'envMapIntensity' in m);
 
 const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 5, 12000);
 camera.position.set(560, 470, 880);
@@ -909,6 +1102,8 @@ scene.add(deskGlowLight);
 // ---------- geometry helpers ----------
 const trackedGeos = [];
 function track(geo) { trackedGeos.push(geo); return geo; }
+const trackedMats = [];
+function trackMat(mat) { trackedMats.push(mat); return mat; }
 
 function box(parent, w, h, d, mat, x = 0, y = 0, z = 0, shadow = true) {
   const m = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), mat);
@@ -946,7 +1141,7 @@ const washerGeo = new THREE.CylinderGeometry(4.0, 4.0, 0.8, 16);
 washerGeo.rotateX(Math.PI / 2);
 
 function addRackScrews(parent, yBottom, h, zFace) {
-  const offsets = h > U * 1.4 ? [11, h - 11] : [11, h - 11];
+  const offsets = [11, h - 11];
   for (const s of [-1, 1]) {
     const x = s * (EARS / 2 - 7.5);
     for (const dy of offsets) {
@@ -961,35 +1156,44 @@ function addRackScrews(parent, yBottom, h, zFace) {
 }
 
 // Reusable sculpted RJ45 port facing +Z (or -Z if dir = -1)
+const RJ = {
+  outer: new THREE.BoxGeometry(13.2, 11.2, 1.4),
+  hole: new THREE.BoxGeometry(11.0, 9.0, 1.2),
+  notch: new THREE.BoxGeometry(4.4, 2.4, 1.2),
+  pins: new THREE.BoxGeometry(7.2, 1.2, 0.6),
+  led: new THREE.BoxGeometry(2.0, 1.5, 0.8),
+  boot: new THREE.BoxGeometry(6.8, 6.2, 9.5),
+  head: new THREE.BoxGeometry(8.8, 7.2, 6.5),
+};
 function addRJ45(parent, x, yCenter, zFace, dir = 1, ledL = null, ledR = null) {
   const g = new THREE.Group();
   g.position.set(x, yCenter, zFace);
   if (dir < 0) g.rotation.y = Math.PI;
   parent.add(g);
   // Metallic outer collar
-  const outer = new THREE.Mesh(track(new THREE.BoxGeometry(13.2, 11.2, 1.4)), M.portMetal);
+  const outer = new THREE.Mesh(RJ.outer, M.portMetal);
   outer.position.set(0, 0, 0.4);
   g.add(outer);
   // Dark recessed jack opening
-  const hole = new THREE.Mesh(track(new THREE.BoxGeometry(11.0, 9.0, 1.2)), M.portDark);
+  const hole = new THREE.Mesh(RJ.hole, M.portDark);
   hole.position.set(0, -0.3, 0.75);
   g.add(hole);
   // Tiny latch notch at top
-  const notch = new THREE.Mesh(track(new THREE.BoxGeometry(4.4, 2.4, 1.2)), M.portDark);
+  const notch = new THREE.Mesh(RJ.notch, M.portDark);
   notch.position.set(0, 4.2, 0.75);
   g.add(notch);
   // Gold contact pins inside
-  const pins = new THREE.Mesh(track(new THREE.BoxGeometry(7.2, 1.2, 0.6)), M.brass);
+  const pins = new THREE.Mesh(RJ.pins, M.brass);
   pins.position.set(0, -3.2, 0.9);
   g.add(pins);
   // Optional tiny link / PoE LEDs
   if (ledL) {
-    const l = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 1.5, 0.8)), ledL);
+    const l = new THREE.Mesh(RJ.led, ledL);
     l.position.set(-4.3, 4.3, 0.95);
     g.add(l);
   }
   if (ledR) {
-    const r = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 1.5, 0.8)), ledR);
+    const r = new THREE.Mesh(RJ.led, ledR);
     r.position.set(4.3, 4.3, 0.95);
     g.add(r);
   }
@@ -1013,11 +1217,11 @@ function addCable(parent, points, radius, mat, plugs = { start: false, end: fals
     plug.position.copy(pos);
     plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
     // Strain-relief boot
-    const boot = new THREE.Mesh(track(new THREE.BoxGeometry(6.8, 6.2, 9.5)), bootMat);
+    const boot = new THREE.Mesh(RJ.boot, bootMat);
     boot.position.set(0, 0, 4.5);
     plug.add(boot);
     // Clear RJ45 head seated into jack
-    const head = new THREE.Mesh(track(new THREE.BoxGeometry(8.8, 7.2, 6.5)), M.bootClear);
+    const head = new THREE.Mesh(RJ.head, M.bootClear);
     head.position.set(0, 0, -1.5);
     plug.add(head);
     parent.add(plug);
@@ -1028,7 +1232,7 @@ function addCable(parent, points, radius, mat, plugs = { start: false, end: fals
 
 // Soft contact shadow plane sitting just above a surface
 function addContactShadow(parent, w, d, x, y, z, opacity = 0.55) {
-  const mat = M.contactShadow.clone();
+  const mat = trackMat(M.contactShadow.clone());
   mat.opacity = opacity;
   const p = new THREE.Mesh(track(new THREE.PlaneGeometry(w, d)), mat);
   p.rotation.x = -Math.PI / 2;
@@ -1099,7 +1303,7 @@ const DEV = {
         const x = -48 + i * 16.5;
         const yPort = yb + h * 0.48;
         const isActive = activePorts.has(i);
-        const ledLink = isActive ? M.ledGreen.clone() : M.ledOff;
+        const ledLink = isActive ? trackMat(M.ledGreen.clone()) : M.ledOff;
         const ledPoe = (i === 0 || i === 1) ? M.ledAmber : M.ledOff;
         if (isActive) activeBlinkingLEDs.push({ mat: ledLink, base: 2.0, phase: i * 1.7 + 0.5 });
         addRJ45(g, x, yPort, zf + 0.15, 1, ledLink, ledPoe);
@@ -1174,7 +1378,7 @@ const DEV = {
       rbox(g, 118, 12.5, 1.6, 2, M.ontStrip, -14, yb + 12, zf + 0.1, false);
       const ledColors = [M.ledGreen, M.ledGreen, M.ledOff, M.ledGreen, M.ledGreen, M.ledOff];
       ledColors.forEach((lm, i) => {
-        const m = lm === M.ledGreen ? lm.clone() : lm;
+        const m = lm === M.ledGreen ? trackMat(lm.clone()) : lm;
         if (i === 3 || i === 4) activeBlinkingLEDs.push({ mat: m, base: 2.1, phase: i * 2.1 });
         box(g, 3.8, 2.2, 1.0, m, -14 - 44 + i * 17.5, yb + 18.5, zf + 0.7, false);
       });
@@ -1182,13 +1386,16 @@ const DEV = {
       // Dual articulated white Wi-Fi antennas (tucked neatly low inside 2U slot)
       for (const s of [-1, 1]) {
         const pivot = new THREE.Group();
-        pivot.position.set(s * (w / 2 - 14), yb + h * 0.52, zf - d + 8);
-        cyl(pivot, 4.2, 4.2, 10, 12, M.ontWhite, 0, 0, 0, 0, Math.PI / 2, true);
-        const blade = new THREE.Mesh(track(new RoundedBoxGeometry(9, 76, 4.2, 3, 2)), M.ontWhite);
-        blade.position.set(0, 38, 0);
+        pivot.position.set(s * (w / 2 - 15), yb + h + 3, zf - d + 10);
+        cyl(pivot, 4.4, 4.4, 11, 14, M.ontWhite, 0, 0, 0, 0, Math.PI / 2, true);
+        const blade = new THREE.Mesh(track(new RoundedBoxGeometry(9, 74, 4.4, 3, 2)), M.ontWhite);
+        blade.position.set(0, 37, 0);
         const arm = new THREE.Group();
-        arm.rotation.z = s * 1.38; // folded nearly flat (~11 deg) cleanly inside 2U headroom
-        arm.rotation.x = -0.08;
+        // Euler XYZ applies Z then X: splay the tip outboard, then lay it flat
+        // forward over the chassis lid. Tip lands ~20 mm above the lid, 88 mm
+        // off-centre and 54 mm behind the faceplate - clear inside the 2U slot.
+        arm.rotation.z = -s * 0.14;
+        arm.rotation.x = 1.30;
         arm.add(blade);
         pivot.add(arm);
         g.add(pivot);
@@ -1256,7 +1463,7 @@ const DEV = {
       cyl(g, 28, 28, 1.4, 28, M.portDark, 0, yb + bodyH * 0.66, zr - 0.1, Math.PI / 2, 0, false);
       cyl(g, 22, 22, 1.6, 20, M.aluDark, 0, yb + bodyH * 0.66, zr - 0.2, Math.PI / 2, 0, false);
       // 5GbE & 2.5GbE Ethernet ports
-      const nasLink = M.ledAmber.clone();
+      const nasLink = trackMat(M.ledAmber.clone());
       activeBlinkingLEDs.push({ mat: nasLink, base: 2.0, phase: 4.2 });
       addRJ45(g, -36, yb + 22, zr, -1, nasLink, M.ledGreen); // 5GbE active
       addRJ45(g, -16, yb + 22, zr, -1, M.ledOff, M.ledOff);  // 2.5GbE spare
@@ -1373,8 +1580,8 @@ function buildU7ProWall(parent, onStand, anchors, worldOffset) {
     rbox(g, aw - 16, ah - 18, 4, 2, M.aluSilver, 0, 9, 2, false);
     apUnit.position.set(0, 0, ad / 2 + 3);
     g.add(apUnit);
-    // Clean white paintable surface cable raceway running vertically down the wall
-    const raceH = Math.max(180, worldOffset[1] - 115);
+    // Clean white paintable surface raceway, run all the way down to the desk
+    const raceH = Math.max(180, worldOffset[1] - 18);
     rbox(g, 14, raceH, 8, 2, M.unifiWhite, 0, -raceH + 5, 4, true);
 
     anchors.apPort = [
@@ -1467,6 +1674,8 @@ function disposeRoot() {
   }
   for (const g of trackedGeos) g.dispose();
   trackedGeos.length = 0;
+  for (const m of trackedMats) m.dispose();
+  trackedMats.length = 0;
   activeBlinkingLEDs.length = 0;
   slotLabelMap.clear();
   calloutObjects.length = 0;
@@ -1497,6 +1706,8 @@ function addCallout(parent, slotText, titleText, xAnchor, yAnchor, zAnchor, xRac
 }
 
 let currentRackH = 573;
+let selectedKey = null;
+let firstBuild = true;
 
 function build() {
   disposeRoot();
@@ -1509,6 +1720,11 @@ function build() {
   currentRackH = H;
   const zRail = D / 2 - 14;
   const zWall = -D / 2 - 175;
+  // Shelf trays run back to z = -D/2 + 15, so the only clear vertical cable path
+  // inside the rack is the ~15 mm channel behind them. Every rear riser uses it,
+  // and only ever changes Z at a port's own height (where the bay is empty).
+  const zChan = -D / 2 + 7;
+  const zOut = -D / 2 - 30;
 
   buildStudio(zWall);
 
@@ -1529,14 +1745,11 @@ function build() {
 
   // Subtle recessed vent grille detail on top aluminum plate
   for (let i = -3; i <= 3; i++) {
-    rbox(root, 110, 1.2, 5, 1.5, M.portDark, 0, H - 0.5, i * 16 - 10, false);
+    rbox(root, 110, 1.2, 5, 1.5, M.portDark, 0, H - 1.25, i * 16 - 10, false);
   }
 
   // 4 corner structural aluminum pillars + 4 recessed mounting rails (with U-number silkscreen)
-  const railTex = makeRailTex(R.u);
-  const railMatFront = new THREE.MeshStandardMaterial({
-    map: railTex, metalness: 0.65, roughness: 0.42,
-  });
+  const railMatFront = railMat(R.u);
 
   // Cage-nut square hole instancing for ultra-authentic 10" rack rails
   const holeGeo = track(new THREE.BoxGeometry(5.5, 5.5, 4.2));
@@ -1666,7 +1879,10 @@ function build() {
         slotKey
       );
     }
-    manifestRows.push({ key: slotKey, pos, name: dev.name, blank: k === 'blank', yMid: y + h / 2 });
+    manifestRows.push({
+      key: slotKey, pos, name: dev.name, blank: k === 'blank',
+      u: dev.u, dims: dev.dims, yMid: y + h / 2,
+    });
     top = y;
     slot += dev.u;
   }
@@ -1685,22 +1901,32 @@ function build() {
       62,
       'ap-top'
     );
-    manifestRows.unshift({ key: 'ap-top', pos: 'TOP', name: 'UniFi U7 Pro Wall (table stand)', blank: false, yMid: H + 85 });
+    manifestRows.unshift({
+      key: 'ap-top', pos: 'TOP', name: 'UniFi U7 Pro Wall', blank: false,
+      u: 2, dims: [103, 150, 36], ext: true, note: 'UACC-U7-Pro-Wall-TS stand', yMid: H + 85,
+    });
   } else {
+    // Anchor at the top of the AP: lower down this badge collides with the rack
+    // header badge in Front view, where the wall sits far behind the rack.
     addCallout(
       root, 'WALL', 'U7 Pro Wall (wall mount)',
-      apWorld[0] + 76, apWorld[1] + 78, zWall + 24,
-      apWorld[0] + 54,
+      apWorld[0] + 84, apWorld[1] + 162, zWall + 24,
+      apWorld[0] + 56,
       'ap-wall'
     );
-    manifestRows.push({ key: 'ap-wall', pos: 'WALL', name: 'UniFi U7 Pro Wall (wall mount)', blank: false, yMid: apWorld[1] + 75 });
+    manifestRows.push({
+      key: 'ap-wall', pos: 'WALL', name: 'UniFi U7 Pro Wall', blank: false,
+      u: 2, dims: [103, 150, 36], wall: true, note: 'flush wall mount', yMid: apWorld[1] + 75,
+    });
   }
 
   // IndiHome ONT on wall when toggled
   if (state.ont === 'wall') {
     const [w, h, d] = DEV.ont.dims;
     const o = new THREE.Group();
-    const ox = -290, oy = Math.min(H - 65, 370);
+    // Right-hand wall, clear of the rack silhouette and of the AP raceway (x 283-297),
+    // sitting just above the fiber rosette so the fiber run is short and legible.
+    const ox = 165, oy = 200;
     o.position.set(ox, oy, zWall + 0.5);
     root.add(o);
     rbox(o, w, d, h, 5.5, M.ontWhite, 0, 0, h / 2);
@@ -1722,11 +1948,14 @@ function build() {
 
     addCallout(
       root, 'WALL', 'IndiHome ONT (wall mount)',
-      ox + w / 2 + 24, oy + d / 2, zWall + h / 2,
+      ox + w / 2 + 26, oy + d / 2, zWall + h / 2,
       ox + w / 2 + 2,
       'ont-wall'
     );
-    manifestRows.push({ key: 'ont-wall', pos: 'WALL', name: 'IndiHome ONT (model TBD)', blank: false, yMid: oy + d / 2 });
+    manifestRows.push({
+      key: 'ont-wall', pos: 'WALL', name: 'IndiHome ONT', blank: false,
+      u: 2, dims: DEV.ont.dims, wall: true, note: 'model TBD', yMid: oy + d / 2,
+    });
   }
 
   // ---------- clean 3D cabling (front slim patch cords + neat rear trunk/fiber/power) ----------
@@ -1765,11 +1994,13 @@ function build() {
   if (anchors.ucgLan && anchors.patchBack) {
     const a = anchors.ucgLan;
     const b = anchors.patchBack[7];
+    const cx = 42;
     addCable(cableGroup, [
       [a[0], a[1], a[2] - 1],
-      [a[0], a[1], a[2] - 24],
-      [a[0] + 16, (a[1] + b[1]) * 0.5, -D / 2 + 26],
-      [b[0], b[1], b[2] - 22],
+      [a[0], a[1], a[2] - 22],
+      [cx, a[1], zChan],
+      [cx, b[1], zChan],
+      [b[0], b[1], b[2] - 26],
       [b[0], b[1], b[2] - 1],
     ], 1.95, M.cableSlate, { start: true, end: true });
   }
@@ -1778,13 +2009,13 @@ function build() {
   if (anchors.nasLan && anchors.patchBack) {
     const a = anchors.nasLan;
     const b = anchors.patchBack[8];
-    const rearRailX = -OPEN / 2 + 16;
+    const cx = -56;
     addCable(cableGroup, [
       [a[0], a[1], a[2] - 1],
-      [a[0] - 16, a[1], a[2] - 26],
-      [rearRailX, a[1] + 55, -D / 2 + 24],
-      [rearRailX, b[1] - 35, -D / 2 + 24],
-      [b[0], b[1], b[2] - 24],
+      [a[0], a[1], a[2] - 22],
+      [cx, a[1], zChan],
+      [cx, b[1], zChan],
+      [b[0], b[1], b[2] - 26],
       [b[0], b[1], b[2] - 1],
     ], 1.95, M.cableTeal, { start: true, end: true });
   }
@@ -1794,20 +2025,23 @@ function build() {
     const a = anchors.ontLan;
     const b = anchors.ucgWan;
     if (state.ont === 'rack') {
+      const cx = -70;
       addCable(cableGroup, [
         [a[0], a[1], a[2] - 1],
-        [a[0] - 14, a[1], a[2] - 28],
-        [b[0] - 14, (a[1] + b[1]) * 0.5, -D / 2 + 18],
+        [a[0], a[1], a[2] - 22],
+        [cx, a[1], zChan],
+        [cx, b[1], zChan],
         [b[0], b[1], b[2] - 22],
         [b[0], b[1], b[2] - 1],
       ], 1.95, M.cableAmber, { start: true, end: true });
     } else {
       addCable(cableGroup, [
         [a[0], a[1], a[2]],
-        [a[0], a[1] - 50, zWall + 14],
-        [-130, 265, zWall + 14],
-        [b[0] - 20, b[1] - 20, -D / 2 - 28],
-        [b[0], b[1], b[2] - 20],
+        [a[0] + 20, a[1] - 20, zWall + 22],
+        [40, 300, zWall + 34],
+        [-20, b[1] - 30, zOut - 28],
+        [b[0] - 26, b[1], zChan],
+        [b[0], b[1], b[2] - 22],
         [b[0], b[1], b[2] - 1],
       ], 1.95, M.cableAmber, { start: false, end: true });
     }
@@ -1820,17 +2054,18 @@ function build() {
     if (state.ont === 'rack') {
       addCable(cableGroup, [
         rosPt,
-        [142, 82, zWall + 26],
-        [52, a[1] - 42, -D / 2 - 44],
-        [a[0], a[1], a[2] - 28],
+        [146, 96, zWall + 30],
+        [96, 240, zWall + 62],
+        [40, a[1] + 16, zOut - 14],
+        [a[0] + 26, a[1], zChan],
+        [a[0], a[1], a[2] - 24],
         [a[0], a[1], a[2] - 1],
       ], 1.35, M.cableFiber, { start: false, end: true }, M.fiberGreen);
     } else {
       addCable(cableGroup, [
         rosPt,
-        [135, 86, zWall + 18],
-        [-140, 105, zWall + 16],
-        [a[0], a[1] - 45, zWall + 14],
+        [128, 140, zWall + 28],
+        [a[0] - 18, a[1] - 34, zWall + 20],
         [a[0], a[1], a[2]],
       ], 1.35, M.cableFiber, { start: false, end: false }, M.fiberGreen);
     }
@@ -1841,19 +2076,23 @@ function build() {
     const a = anchors.apPort;
     const b = anchors.patchBack[3];
     if (state.ap === 'top') {
+      // Drop behind the rack first: coming forward any higher would spear the top plate.
       addCable(cableGroup, [
         [a[0], a[1], a[2]],
-        [a[0], a[1] - 10, -D / 2 - 10],
-        [b[0] - 8, H - 10, -D / 2 - 12],
-        [b[0], b[1], b[2] - 26],
+        [a[0], a[1] - 16, zOut - 16],
+        [b[0], a[1] - 36, zOut - 20],
+        [b[0], b[1], zChan],
+        [b[0], b[1], b[2] - 24],
         [b[0], b[1], b[2] - 1],
       ], 1.85, M.cableCyan, { start: false, end: true });
     } else {
+      // AP drops down its wall raceway, crosses behind the rack and climbs the rear channel
       addCable(cableGroup, [
         [a[0], a[1], a[2]],
-        [a[0] - 50, a[1] - 10, zWall + 12],
-        [60, 200, zWall + 16],
-        [b[0], b[1] - 25, -D / 2 - 20],
+        [a[0] - 44, a[1] + 6, zWall + 32],
+        [110, 34, zOut - 64],
+        [b[0] + 30, 190, zOut - 40],
+        [b[0], b[1], zChan],
         [b[0], b[1], b[2] - 24],
         [b[0], b[1], b[2] - 1],
       ], 1.85, M.cableCyan, { start: false, end: true });
@@ -1865,13 +2104,14 @@ function build() {
     const wallPlatePt = [-145, 165, zWall + 8];
     for (const idx of [4, 9, 10]) {
       const b = anchors.patchBack[idx];
-      const spread = (idx - 7) * 3.5;
+      const spread = (idx - 7) * 4;
       addCable(cableGroup, [
         [b[0], b[1], b[2] - 1],
-        [b[0], b[1], b[2] - 24],
-        [-115 + spread, b[1] - 48, -D / 2 - 36],
-        [-138 + spread, 250, zWall + 32],
-        [wallPlatePt[0] + spread * 0.5, wallPlatePt[1], wallPlatePt[2]],
+        [b[0], b[1], b[2] - 26],
+        [b[0] - 18 + spread, b[1], zChan],
+        [-112 + spread, b[1] - 26, zOut - 24],
+        [-136 + spread * 0.6, 272, zWall + 40],
+        [wallPlatePt[0] + spread * 0.4, wallPlatePt[1], wallPlatePt[2]],
       ], 1.8, M.cableWhite, { start: true, end: false });
     }
   }
@@ -1879,37 +2119,97 @@ function build() {
   // 8. Neat matte-black power cords bundled down the right rear rail toward desk grommet / PDU
   const powerSources = [anchors.swPower, anchors.ucgPower, anchors.nasPower];
   if (state.ont === 'rack' && anchors.ontPower) powerSources.push(anchors.ontPower);
-  const railRightX = OPEN / 2 - 14;
+  const railRightX = OPEN / 2 - 16;
   const gromPt = [8, 2, zWall + 54];
   powerSources.filter(Boolean).forEach((p, idx) => {
+    const lane = zChan - idx * 2.6;
     addCable(cableGroup, [
       [p[0], p[1], p[2]],
-      [railRightX, p[1], -D / 2 + 22 + idx * 3],
-      [railRightX, Math.max(48, p[1] * 0.35), -D / 2 + 16],
-      [gromPt[0] + idx * 3, 28, -D / 2 - 32],
-      [gromPt[0] + idx * 3, gromPt[1], gromPt[2]],
+      [p[0], p[1], p[2] - 18],
+      [railRightX, p[1], lane],
+      [railRightX, 44 + idx * 4, lane],
+      [62, 26, zOut - 12],
+      [gromPt[0] + idx * 4, 13, zWall + 46],
+      [gromPt[0] + idx * 4, gromPt[1], gromPt[2]],
     ], 1.75, M.cablePower, { start: false, end: false });
   });
 
-  // Update UI Manifest & Warning
-  document.getElementById('badge-u').textContent = `10" \u00B7 ${R.u}U`;
+  // 9. PDU feed: heavier Type-F cord out of the rack rear and down into the desk grommet
+  if (anchors.pduRear) {
+    const p = anchors.pduRear;
+    addCable(cableGroup, [
+      [p[0], p[1], p[2]],
+      [p[0], p[1], p[2] - 36],
+      [railRightX, p[1], zChan - 12],
+      [railRightX, 40, zChan - 12],
+      [48, 28, zOut - 18],
+      [-26, 12, zWall + 50],
+      [-26, gromPt[1], gromPt[2] + 3],
+    ], 2.5, M.cablePower, { start: false, end: false });
+  }
+
+  // ---------- panel: badges, U-capacity meter, rack elevation inspector ----------
+  document.getElementById('badge-u').textContent = `10" \u00B7 ${R.u}U \u00B7 ${state.rack}`;
   document.getElementById('rack-dim').textContent = `${OUT_W}\u00D7${D}\u00D7${Math.round(H)} mm`;
+
+  const rackRows = manifestRows.filter(r => !r.ext && !r.wall);
+  const usedU = rackRows.reduce((t, r) => t + (r.blank ? 0 : r.u), 0);
+  document.getElementById('u-count').innerHTML =
+    `<b>${usedU}</b> of ${R.u}U populated`;
+
+  const meterEl = document.getElementById('u-meter');
+  meterEl.innerHTML = '';
+  for (const row of rackRows) {
+    for (let i = 0; i < row.u; i++) {
+      const cell = document.createElement('i');
+      if (row.blank) cell.className = 'blank';
+      meterEl.appendChild(cell);
+    }
+  }
 
   const listEl = document.getElementById('list');
   listEl.innerHTML = '';
+  let wallGroupOpen = false;
   for (const row of manifestRows) {
+    if (row.wall && !wallGroupOpen) {
+      wallGroupOpen = true;
+      const sep = document.createElement('li');
+      sep.className = 'row-sep';
+      sep.textContent = 'Wall / surface mounted';
+      listEl.appendChild(sep);
+    }
     const li = document.createElement('li');
-    if (row.blank) li.className = 'is-blank';
-    li.innerHTML = `<span class="slot-tag">${row.pos}</span><span class="dev-name">${row.name}</span>`;
-    li.addEventListener('mouseenter', () => highlightSlot(row.key, true));
-    li.addEventListener('mouseleave', () => highlightSlot(row.key, false));
-    li.addEventListener('click', () => {
+    li.className = 'row'
+      + (row.blank ? ' is-blank' : '')
+      + (row.ext ? ' is-ext' : '')
+      + (row.wall ? ' is-wall' : '');
+    li.style.setProperty('--u', row.u || 1);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'row-btn';
+    const sub = row.dims
+      ? `${row.dims[0]} \u00D7 ${row.dims[1]} \u00D7 ${row.dims[2]} mm`
+      : (row.note || '');
+    btn.innerHTML =
+      `<span class="u-tag">${row.pos}</span>` +
+      `<span class="row-main"><span class="row-name">${row.name}</span>` +
+      (sub ? `<span class="row-dim">${sub}</span>` : '') +
+      `</span>`;
+    btn.addEventListener('mouseenter', () => highlightSlot(row.key, true));
+    btn.addEventListener('mouseleave', () => highlightSlot(row.key, false));
+    btn.addEventListener('focus', () => highlightSlot(row.key, true));
+    btn.addEventListener('blur', () => highlightSlot(row.key, false));
+    btn.addEventListener('click', () => {
+      selectSlot(row.key);
       if (!row.blank) focusOnY(row.yMid);
     });
+    li.appendChild(btn);
     listEl.appendChild(li);
     const entry = slotLabelMap.get(row.key);
     if (entry) entry.rowEl = li;
   }
+  selectSlot(slotLabelMap.has(selectedKey) ? selectedKey : null);
 
   const warnEl = document.getElementById('warn');
   if (warns.length) {
@@ -1920,7 +2220,9 @@ function build() {
     warnEl.classList.remove('show');
   }
 
-  if (state.view === 'hero') setCameraPreset('hero', false);
+  // Rack / mount changes alter the subject's height, so re-frame the active preset.
+  if (firstBuild) firstBuild = false;
+  else setCameraPreset(state.view, true);
 }
 
 function highlightSlot(key, on) {
@@ -1928,6 +2230,15 @@ function highlightSlot(key, on) {
   if (!entry) return;
   if (entry.lblEl) entry.lblEl.classList.toggle('hl', on);
   if (entry.rowEl) entry.rowEl.classList.toggle('hl', on);
+}
+
+function selectSlot(key) {
+  selectedKey = key;
+  for (const [k, entry] of slotLabelMap) {
+    const on = k === key;
+    if (entry.lblEl) entry.lblEl.classList.toggle('sel', on);
+    if (entry.rowEl) entry.rowEl.classList.toggle('sel', on);
+  }
 }
 
 // ---------- smooth camera transitions ----------
@@ -1944,14 +2255,20 @@ function getPresetPose(name) {
   const hasWall = state.ap === 'wall' || state.ont === 'wall';
   const totalH = currentRackH + (state.ap === 'top' ? 160 : 170);
   const midY = totalH * 0.50;
-  const distScale = Math.max(0.86, totalH / 730) * (hasWall ? 1.12 : 1.0);
+  const distScale = Math.max(0.78, totalH / 730) * (hasWall ? 1.12 : 1.0);
   switch (name) {
     case 'front':
       return { pos: [0, midY + 10, 1380 * distScale], tgt: [0, midY - 18, 0] };
     case 'rear':
-      return { pos: [-630 * distScale, midY + 135, -1160 * distScale], tgt: [-35, midY - 24, -20] };
-    case 'detail':
-      return { pos: [285, currentRackH + 30, 480], tgt: [10, currentRackH - 18, 35] };
+      // Sit high enough that the rack header and TOP callouts stay in frame.
+      return { pos: [-640 * distScale, midY + 215, -1205 * distScale], tgt: [-20, midY + 52, -20] };
+    case 'detail': {
+      // Frame the patch panel, plus the AP above it only when it is actually there.
+      const onTop = state.ap === 'top';
+      const tgtY = onTop ? currentRackH + 24 : currentRackH - 48;
+      const k = onTop ? 1 : 0.84;
+      return { pos: [300 * k, tgtY + 150 * k, 700 * k], tgt: [18, tgtY - 16, 30] };
+    }
     case 'hero':
     default:
       return { pos: [700 * distScale, midY + 185, 1250 * distScale], tgt: [hasWall ? 0 : 22, midY - 26, 0] };
@@ -1977,7 +2294,9 @@ function animateCameraTo(posArr, tgtArr, smooth = true) {
 function setCameraPreset(name, smooth = true) {
   state.view = name;
   document.querySelectorAll('#cam-bar button[data-view]').forEach(b => {
-    b.classList.toggle('active', b.dataset.view === name);
+    const on = b.dataset.view === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
   });
   const { pos, tgt } = getPresetPose(name);
   animateCameraTo(pos, tgt, smooth);
@@ -1992,7 +2311,8 @@ controls.addEventListener('start', () => {
   camAnim.active = false;
   if (state.spin) {
     state.spin = false;
-    document.getElementById('tog-spin').classList.remove('active');
+    controls.autoRotate = false;
+    document.getElementById('tog-spin').setAttribute('aria-pressed', 'false');
   }
 });
 
@@ -2004,7 +2324,7 @@ function applyTheme() {
   scene.background.setHex(bgCol);
   scene.fog.color.setHex(bgCol);
   scene.fog.density = dark ? 0.00028 : 0.00018;
-  scene.environmentIntensity = dark ? 0.72 : 0.92;
+  for (const m of envMats) m.envMapIntensity = dark ? 0.82 : 1.18;
 
   M.desk.map = dark ? woodDarkTex : woodLightTex;
   M.desk.roughness = dark ? 0.52 : 0.62;
@@ -2029,33 +2349,53 @@ function applyTheme() {
 
   const btn = document.getElementById('tog-theme');
   btn.classList.toggle('active', !dark);
-  btn.innerHTML = `<span class="tog-dot"></span>${dark ? 'Light' : 'Dark'}`;
+  btn.setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} theme`);
+  document.getElementById('theme-txt').textContent = dark ? 'Light' : 'Dark';
 }
 
 // ---------- UI wiring ----------
+const uiEl = document.getElementById('ui');
+const legendEl = document.getElementById('legend');
+
 document.querySelectorAll('.seg').forEach(seg => {
   const key = seg.dataset.key;
   seg.querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (state[key] === btn.dataset.val) return;
       state[key] = btn.dataset.val;
-      seg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      seg.querySelectorAll('button').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
       build();
     });
   });
 });
 
-document.getElementById('tog-cables').addEventListener('click', e => {
-  state.cables = !state.cables;
-  e.currentTarget.classList.toggle('active', state.cables);
-  if (cableGroup) cableGroup.visible = state.cables;
-});
+function setCables(on) {
+  state.cables = on;
+  document.getElementById('tog-cables').setAttribute('aria-pressed', String(on));
+  legendEl.hidden = !on;
+  if (cableGroup) cableGroup.visible = on;
+}
 
-document.getElementById('tog-labels').addEventListener('click', e => {
-  state.labels = !state.labels;
-  e.currentTarget.classList.toggle('active', state.labels);
-  labelRenderer.domElement.classList.toggle('labels-hidden', !state.labels);
-});
+function setLabels(on) {
+  state.labels = on;
+  document.getElementById('tog-labels').setAttribute('aria-pressed', String(on));
+  labelRenderer.domElement.classList.toggle('labels-hidden', !on);
+}
 
+function setSpin(on) {
+  state.spin = on;
+  document.getElementById('tog-spin').setAttribute('aria-pressed', String(on));
+  controls.autoRotate = on;
+  controls.autoRotateSpeed = 1.2;
+}
+
+document.getElementById('tog-cables').addEventListener('click', () => setCables(!state.cables));
+document.getElementById('tog-labels').addEventListener('click', () => setLabels(!state.labels));
+document.getElementById('tog-spin').addEventListener('click', () => setSpin(!state.spin));
 document.getElementById('tog-theme').addEventListener('click', () => {
   state.theme = state.theme === 'dark' ? 'light' : 'dark';
   applyTheme();
@@ -2065,15 +2405,30 @@ document.querySelectorAll('#cam-bar button[data-view]').forEach(btn => {
   btn.addEventListener('click', () => setCameraPreset(btn.dataset.view, true));
 });
 
-document.getElementById('tog-spin').addEventListener('click', e => {
-  state.spin = !state.spin;
-  e.currentTarget.classList.toggle('active', state.spin);
-  controls.autoRotate = state.spin;
-  controls.autoRotateSpeed = 1.2;
+// Keyboard shortcuts (the hint strip documents them)
+const VIEW_KEYS = { 1: 'hero', 2: 'front', 3: 'rear', 4: 'detail' };
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (VIEW_KEYS[e.key]) { setCameraPreset(VIEW_KEYS[e.key], true); return; }
+  switch (e.key.toLowerCase()) {
+    case 'c': setCables(!state.cables); break;
+    case 'l': setLabels(!state.labels); break;
+    case 'o': setSpin(!state.spin); break;
+    case 't':
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      break;
+    case 'h': uiEl.open = !uiEl.open; break;
+    case 'escape': selectSlot(null); break;
+    default: return;
+  }
+  e.preventDefault();
 });
 
-// Auto-collapse HUD on very small screens so 3D rack stays hero
-if (window.innerWidth < 560) document.getElementById('ui').removeAttribute('open');
+// Collapse the panel on narrow screens so the rack stays the hero.
+// On phones the callout badges also overrun the viewport, so start them off.
+if (window.innerWidth < 820) uiEl.open = false;
+if (window.innerWidth < 560) state.labels = false;
 
 // ---------- resize & render loop ----------
 function resize() {
@@ -2083,12 +2438,13 @@ function resize() {
   renderer.setSize(w, h);
   labelRenderer.setSize(w, h);
   if (composer) composer.setSize(w, h);
-  if (bloomPass) bloomPass.resolution.set(w, h);
 }
 window.addEventListener('resize', resize);
 
 build();
 applyTheme();
+setCables(state.cables);
+setLabels(state.labels);
 setCameraPreset('hero', false);
 resize();
 

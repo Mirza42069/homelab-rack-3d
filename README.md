@@ -10,6 +10,8 @@ The panel on the page lets you configure the setup and inspect the build:
 - **U7 Pro Wall:** on top of the rack (`UACC-U7-Pro-Wall-TS` aluminum table stand) or wall-mounted
 - **Display toggles:** Cables (front slim Cat6A patch cords, rear trunk/fiber/power), Labels, and Dark/Light studio lighting
 - **Camera presets:** Hero, Front, Rear (cuts away the back wall to show rear couplers, fiber rosette, and I/O ports), Patch & AP, and Orbit
+- **Rack elevation:** the slot list is drawn to scale, so a 3U device is a 3U-tall row; hover or click a row to highlight it in 3D and fly the camera to it
+- **Keyboard:** `1`–`4` camera presets, `C` cables, `L` labels, `T` theme, `O` orbit, `H` panel, `Esc` clear selection
 
 ## Layout (T2, 12U)
 
